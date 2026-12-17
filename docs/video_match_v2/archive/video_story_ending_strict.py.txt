@@ -1,0 +1,59 @@
+# 废案：结束类型与关键词推断不一致即抛异常，会丢掉已生成的完整视频方案。
+# 替代：video_story_ending.resolve保留有效选片，质量判断用于候选排序与调整。
+"""One explicit, footage-backed ending for each copy-led plan."""
+import re
+
+STATES=('purchase_complete','outfit_complete','customer_response','store_atmosphere')
+
+
+def visual_state(candidate,catalog):
+    """Prefer a narrow offline child clip over a multi-minute process summary."""
+    a=candidate.get('source_start_ms',candidate['start_ms']);b=candidate.get('source_end_ms',candidate['end_ms'])
+    local=[c for c in catalog if c['asset_id']==candidate['asset_id'] and c['start_ms']<=a<b<=c['end_ms']]
+    clip=min(local,key=lambda c:c['end_ms']-c['start_ms']) if local else candidate
+    text=clip.get('visual_content','')
+    if re.search('(顾客|女子|人物|女士|两人|小姐姐).{0,30}(接过|提袋|离开|离店|出门|微笑|笑着|点头|交谈|交流|挥手)|送客|送别|告别|交付',text):return 'customer_response'
+    if re.search('包装|纸包|包裹|购物袋|手提袋|装袋|装入|收袋|撑袋|封口|封装|面单|打包|衣包|分装|环包|圆贴|贴签',text):return 'purchase_complete'
+    if re.search('全景|门店外观|店门|店铺空间|店内空间|空镜|沿.{0,10}通道|落地窗|窗前|店内过道',text) and not re.search('双手|折叠|抚平|翻开|展示者|工作人员',text):return 'store_atmosphere'
+    if re.search('衣物|衣服|服装|搭配|外套|上衣|针织|长裤|裙|裤装',text):
+        if re.search('袖口|裤脚|领口|面料|纹理|内里|纽扣',text) and not re.search('整体|整套|成套|布局|陈列|并排|排列|归位|完成|摆齐|正面|轮廓|展开',text):return 'clothing_detail'
+        return 'outfit_complete'
+    return None
+
+
+def validate(units,pools,ending,catalog):
+    """Resolve the declared end to an existing candidate and its actual source."""
+    if not isinstance(ending,dict) or ending.get('state') not in STATES:raise ValueError('请选择本条故事的结束状态')
+    unit=units[-1];rows=pools[unit['unit_id']]
+    anchor=next((c for c in rows if c['clip_id']==ending.get('clip_id') and c.get('selected_use_id')==ending.get('use_id')),None)
+    if anchor is None:raise ValueError('结束镜头请选择最后一段的已有用途')
+    actual=visual_state(anchor,catalog)
+    if actual!=ending['state']:raise ValueError('结束状态需要对应末镜的真实画面')
+    from app.video.video_fast_matching import source_ranges
+    spans=source_ranges(anchor,{})
+    length=min(anchor['planned_duration_ms'],unit['estimated_end_ms']-unit['estimated_start_ms'],max((b-a for a,b in spans),default=0))
+    if length<=0:raise ValueError('结束镜头需要可用的真实动作区间')
+    # Inspect primary, time-bearing choices rather than unused alternatives.
+    purchase_seen=False
+    for u in units:
+        budget=u['estimated_end_ms']-u['estimated_start_ms']-(length if u is unit else 0)
+        for c in pools[u['unit_id']]:
+            if u is unit and c is anchor:continue
+            if budget<=0:break
+            take=min(budget,c['planned_duration_ms'],max((b-a for a,b in source_ranges(c,{})),default=0))
+            if take>0 and visual_state(c,catalog)=='purchase_complete':purchase_seen=True
+            budget-=take
+    recap=bool(re.search('回顾|回想|回头看|想起|再看当时|当时|曾经',unit['original_text']))
+    if purchase_seen and ending['state']=='outfit_complete' and not recap:
+        raise ValueError('本条故事已进入收装，结尾请承接收齐、交付、人物回应或离店后的状态')
+    return anchor,length
+
+
+def validate_execution(items,unit,catalog):
+    """Check actual assembly too, including any used fallback candidates."""
+    if unit['ending_state']!='outfit_complete' or re.search('回顾|回想|回头看|想起|再看当时|当时|曾经',unit['original_text']):return
+    by_id={c['clip_id']:c for c in catalog}
+    for shot in items[:-1]:
+        c=by_id.get(shot.get('clip_id'))
+        if c and visual_state(dict(c,source_start_ms=shot['source_start_ms'],source_end_ms=shot['source_end_ms']),catalog)=='purchase_complete':
+            raise ValueError('实际画面已进入收装，末镜请承接本条故事的完成状态')

@@ -1,0 +1,269 @@
+# 废案：2026-12-03 固定三阶段、过程来源硬筛选和整片段补时长的完整旧实现。
+# 正式替代：video_copy_story.py 与 video_fast_matching.py 的 narrative_plan 分支。
+"""Text-ranked offline ranges, deterministic multi-shot assembly, no image calls."""
+import copy
+import math
+
+from app.video.video_project_store import ProjectConflict
+from app.production.production_visual_layout import for_use
+from app.video import video_story_template as story
+
+VERSION='v2.3.story'
+
+
+def remaining(start,end,used):
+    spans=[(start,end)]
+    for a,b in sorted(used):
+        spans=[part for lo,hi in spans for part in ((lo,min(hi,a)),(max(lo,b),hi)) if part[0]<part[1]]
+    return spans
+
+
+def union_length(catalog,used):
+    assets={}
+    for c in catalog:assets.setdefault(c['asset_id'],[]).append((c['start_ms'],c['end_ms']))
+    total=0
+    for aid,spans in assets.items():
+        merged=[]
+        for a,b in sorted(spans):
+            if merged and a<=merged[-1][1]:merged[-1][1]=max(b,merged[-1][1])
+            else:merged.append([a,b])
+        total+=sum(hi-lo for a,b in merged for lo,hi in remaining(a,b,used.get(aid,[])))
+    return total
+
+
+def candidate_option(c,start,end,reason=None):
+    return dict(clip_id=c['clip_id'],analysis_id=c['analysis_id'],asset_id=c['asset_id'],asset_name=c['asset_name'],
+        fingerprint=c['fingerprint'],source_start_ms=start,source_end_ms=end,source_duration_ms=c['source_duration_ms'],
+        usable_start_ms=c['start_ms'],usable_end_ms=c['end_ms'],boundary_state='offline_range',
+        analysis_provenance=dict(analysis_id=c['analysis_id'],clip_id=c['clip_id'],
+            matched_use_ids=[u.get('use_id',u.get('id')) for u in c.get('matched_uses',[])]),
+        visual_key=c.get('visual_key',c['clip_id']),visual_group_id=c.get('visual_group_id',c['clip_id']),visual_conflicts=c.get('visual_conflicts',[]),selected_use_id=c.get('selected_use_id'),
+        selected_use=copy.deepcopy(next((u for u in c.get('suitable_contents',[]) if u.get('use_id')==c.get('selected_use_id')),None)),
+        matched_uses=copy.deepcopy(c.get('matched_uses',[])),matched_queries=copy.deepcopy(c.get('matched_queries',[])),
+        reason=reason or c.get('reason') or '依据已有素材内容与用途推荐')
+
+
+def visual_group(c):
+    return c.get('visual_group_id') or c['clip_id']
+
+
+def source_ranges(c,used):
+    if c.get('continuous_process'):return remaining(c['start_ms'],c['end_ms'],used.get(c['asset_id'],[]))
+    uses=c.get('suitable_contents',[])
+    selected=next((u for u in uses if u.get('use_id')==c.get('selected_use_id')),None)
+    if selected is None:selected=next(iter(c.get('matched_uses',[])),None)
+    ranges=(selected or {}).get('action_ranges',[])
+    spans=[]
+    for r in ranges or [dict(start_ms=c['start_ms'],end_ms=c['end_ms'])]:
+        spans.extend(remaining(max(c['start_ms'],r['start_ms']),min(c['end_ms'],r['end_ms']),used.get(c['asset_id'],[])))
+    return list(dict.fromkeys(spans))
+
+
+def validate_timeline(items,duration):
+    cursor=0;used={};ids=set();groups=set();blocked=set()
+    for i in items:
+        if i['id'] in ids or i['start_ms']!=cursor or i['end_ms']<=cursor:raise ValueError('推荐时间轴不连续或镜头标识重复')
+        ids.add(i['id']);cursor=i['end_ms']
+        if i['kind']=='gap':continue
+        if i['source_start_ms']<0 or i['source_end_ms']-i['source_start_ms']!=i['end_ms']-i['start_ms'] or i['source_end_ms']>i['source_duration_ms']:
+            raise ValueError('推荐素材区间与镜头时长不一致')
+        aid=i['asset_id'];a=i['source_start_ms'];b=i['source_end_ms']
+        if any(a<y and x<b for x,y in used.get(aid,[])):raise ValueError('推荐重复使用了同一段源画面')
+        used.setdefault(aid,[]).append((a,b))
+        group=i.get('visual_group_id')
+        if group:
+            if i['kind']!='fixed' and (group in groups or i.get('visual_key',i.get('clip_id')) in blocked):raise ValueError('推荐重复使用了同组视觉画面')
+            groups.add(group)
+            blocked.update(i.get('visual_conflicts',[]))
+    if cursor!=duration:raise ValueError('推荐时长未完整覆盖文案')
+
+
+def preferred_ids(preferences,units,catalog):
+    if not isinstance(preferences,dict):raise ValueError('段落组合选择必须是对象')
+    allowed_units={u['unit_id'] for u in units};allowed_clips={c['clip_id'] for c in catalog}
+    for key,ids in preferences.items():
+        if key not in allowed_units or not isinstance(ids,list) or len(ids)>30 or any(not isinstance(x,str) or x not in allowed_clips for x in ids) or len(set(ids))!=len(ids):
+            raise ValueError('段落候选引用、顺序或数量无效')
+    return preferences
+
+
+def fixed_for_unit(project,unit):
+    """Keep other parts and entire locked shots; only open the requested unit."""
+    fixed=[];a=unit['estimated_start_ms'];b=unit['estimated_end_ms']
+    for shot in project['shots']:
+        if shot.get('locked') or shot['end_ms']<=a or b<=shot['start_ms']:
+            fixed.append(copy.deepcopy(shot));continue
+        for lo,hi in ((shot['start_ms'],min(shot['end_ms'],a)),(max(shot['start_ms'],b),shot['end_ms'])):
+            if lo>=hi:continue
+            s=copy.deepcopy(shot);s.update(id=shot['id']+('L' if hi<=a else 'R'),start_ms=lo,end_ms=hi,duration_ms=hi-lo)
+            if s.get('selection'):
+                start=shot['selection']['source_start_ms']+lo-shot['start_ms'];s['selection'].update(source_start_ms=start,source_end_ms=start+hi-lo)
+            s.pop('options',None);fixed.append(s)
+    return fixed
+
+
+def assemble(project,units,pools,catalog,preferences=None,fixed=None,top_k=5):
+    from app.video.video_material_diversity import usage_cost
+    templated=story.enabled(project)
+    catalog=[for_use(c,content=templated) for c in catalog];pools={uid:[for_use(c,content=templated) for c in rows] for uid,rows in pools.items()}
+    preferences=preferred_ids(preferences or {},units,catalog);catalog_by_id={c['clip_id']:c for c in catalog}
+    fixed=sorted(copy.deepcopy(fixed if fixed is not None else [s for s in project['shots'] if s.get('locked')]),key=lambda s:s['start_ms'])
+    items=[];used={};used_groups=set();blocked=set();previous_end=0
+    for f in fixed:
+        if f['start_ms']<previous_end or f['end_ms']>project['duration_ms']:raise ValueError('固定镜头时间重叠或超出成片')
+        previous_end=f['end_ms'];s=f.get('selection')
+        if not s:
+            items.append(dict(id='fixed:'+f['id'],kind='gap',start_ms=f['start_ms'],end_ms=f['end_ms'],duration_ms=f['end_ms']-f['start_ms'],reason='保留其他位置的未选画面',text_ids=[]));continue
+        aid=s['asset_id'];a=s['source_start_ms'];b=s['source_end_ms']
+        if any(a<y and x<b for x,y in used.get(aid,[])):raise ValueError('固定镜头重复使用同一段源画面，请先调整')
+        used.setdefault(aid,[]).append((a,b))
+        original=catalog_by_id.get(f.get('clip_id'))
+        if original is None:original=next((c for c in catalog if c['asset_id']==aid and c['start_ms']<=a<b<=c['end_ms']),None)
+        group=f.get('visual_group_id') or (visual_group(original) if original else None)
+        if group:used_groups.add(group)
+        if original:blocked.update(f.get('visual_conflicts',original.get('visual_conflicts',[])))
+        items.append(dict(id='fixed:'+f['id'],kind='fixed',editor_shot_id=f['id'],slot_id=f['slot_ids'][0] if f.get('slot_ids') else f['id'],
+            start_ms=f['start_ms'],end_ms=f['end_ms'],duration_ms=f['end_ms']-f['start_ms'],asset_id=aid,
+            clip_id=original['clip_id'] if original else None,visual_key=f.get('visual_key',original.get('visual_key')) if original else None,visual_conflicts=f.get('visual_conflicts',original.get('visual_conflicts',[])) if original else [],
+            fingerprint=f.get('fingerprint') or s['asset']['fingerprint'],source_start_ms=a,source_end_ms=b,
+            source_duration_ms=f.get('source_duration_ms') or s['asset']['metadata']['duration_ms'],visual_group_id=group,text_ids=[],reason='保留已锁定或其他位置的镜头',alternatives=[]))
+    required=project['duration_ms']-sum(i['end_ms']-i['start_ms'] for i in items)
+    available=union_length(catalog,used);windows=[]
+    for u in units:
+        spans=remaining(u['estimated_start_ms'],u['estimated_end_ms'],[(f['start_ms'],f['end_ms']) for f in fixed])
+        windows.extend((u,a,b) for a,b in spans)
+    # Explicit choices get first use of available source ranges; chronology is restored below.
+    windows.sort(key=lambda row:(not bool(preferences.get(row[0]['unit_id'])),row[1]))
+    for unit,a,b in windows:
+        uid=unit['unit_id'];priority=preferences.get(uid,[]);ranked=pools.get(uid,[])
+        order=list(dict.fromkeys([*priority,*[c['clip_id'] for c in ranked],*([c['clip_id'] for c in catalog] if not templated else [])]))
+        family_used=None
+        rank_by_id={c['clip_id']:c for c in ranked};cursor=a;preferred_cursor=0;last_asset=None
+        reserved={};reserved_groups={}
+        for future in units:
+            if future['estimated_start_ms']<b:continue
+            for rank,candidate in enumerate(pools.get(future['unit_id'],[])[:2]):
+                for cid in [candidate.get('visual_key',candidate['clip_id']),*candidate.get('visual_conflicts',[])]:reserved[cid]=min(reserved.get(cid,rank),rank)
+                group=visual_group(candidate);reserved_groups[group]=min(reserved_groups.get(group,rank),rank)
+        previous=next((i for i in reversed(items) if i['end_ms']==cursor and i['kind']=='shot'),None)
+        if previous and not priority:
+            candidate=next((c for c in ranked if c['clip_id']==previous['clip_id'] and c.get('selected_use_id')==previous.get('selected_use_id')),None)
+            if candidate:
+                # Carry a continuous tail across a text-unit boundary as
+                # the same shot, rather than returning to its visual group.
+                span=next(((lo,hi) for lo,hi in source_ranges(candidate,used) if lo==previous['source_end_ms']),None)
+                if span:
+                    capacities={}
+                    for available in catalog:
+                        available=rank_by_id.get(available['clip_id'],available);group=visual_group(available)
+                        if group in used_groups or available.get('visual_key',available['clip_id']) in blocked:continue
+                        capacities[group]=max(capacities.get(group,0),max((hi-lo for lo,hi in source_ranges(available,used)),default=0))
+                    needed=sum(end-start for _,start,end in windows)-sum(i['duration_ms'] for i in items if i['kind']=='shot')
+                    take=min(max(0,needed-sum(capacities.values())),b-cursor,span[1]-span[0])
+                    if take:
+                        previous['source_end_ms']+=take;previous['end_ms']+=take;previous['duration_ms']+=take
+                        previous['text_ids'].append(uid);used.setdefault(candidate['asset_id'],[]).append((span[0],span[0]+take));cursor+=take
+        while cursor<b:
+            left=b-cursor;choices=[]
+            wanted=priority[preferred_cursor] if preferred_cursor<len(priority) else None
+            for n,cid in enumerate(order):
+                c=rank_by_id.get(cid,catalog_by_id[cid])
+                if visual_group(c) in used_groups or c.get('visual_key',cid) in blocked:continue
+                for position,(lo,hi) in enumerate(source_ranges(c,used)):
+                    if hi<=lo:continue
+                    # Preserve the order the editor selected; otherwise encourage variety.
+                    future_rank=min(reserved.get(c.get('visual_key',cid),n),reserved_groups.get(visual_group(c),n))
+                    adjusted_rank=n+3*max(0,n-future_rank)
+                    if templated:adjusted_rank+=usage_cost(c)
+                    if templated and unit.get('phase')=='main' and family_used and story.family(c)!=family_used:adjusted_rank+=4
+                    key=(0 if cid==wanted else 1 if cid in priority[preferred_cursor:] else 2,
+                         adjusted_rank,c['asset_id']==last_asset,n,position,-(hi-lo),lo)
+                    choices.append((key,c,lo,hi))
+            if not choices:
+                items.append(dict(id='gap:'+uid+':'+str(cursor),kind='gap',start_ms=cursor,end_ms=b,duration_ms=b-cursor,text_ids=[uid],reason='视觉差异充足的可用候选还需补充'));break
+            if templated and unit.get('phase')=='main':
+                process_choices=[x for x in choices if x[1].get('template_process_source')]
+                if process_choices:choices=process_choices
+            main_target=max(6000,round((b-a)/3))
+            minimum=(left if left<=main_target*1.5 else min(6000,left)) if templated and unit.get('phase')=='main' else left if templated else min(1000,left)
+            natural=[x for x in choices if x[3]-x[2]>=minimum]
+            if not natural:natural=[x for x in choices if x[3]-x[2]>=min(1000,left)]
+            if natural:choices=natural
+            # 废案：非模板路径默认四秒切片；模板按阶段组织连续动作过程。
+            _,c,lo,hi=min(choices,key=lambda x:x[0]);target=4000
+            if templated:
+                if unit.get('phase')=='main':
+                    process_target=max(6000,round((b-a)/3))
+                    target=hi-lo if hi-lo<=process_target*1.5 else process_target
+                else:target=left
+            other_capacity={}
+            for _,candidate,start,end in choices:
+                group=visual_group(candidate)
+                if group!=visual_group(c):other_capacity[group]=max(other_capacity.get(group,0),end-start)
+            remaining_required=sum(end-start for _,start,end in windows)-sum(i['duration_ms'] for i in items if i['kind']=='shot')
+            required_take=max(0,remaining_required-sum(other_capacity.values()))
+            target=max(target,required_take)
+            if wanted:target=max(34,min(hi-lo if templated else 5000,math.ceil(left/max(1,len(priority)-preferred_cursor))))
+            target=max(target,required_take)
+            take=min(left,hi-lo,target)
+            if 0<left-take<1000 and (not templated or required_take==0):
+                if hi-lo>=left:take=left
+                elif take>1000:take=left-1000
+            if templated and required_take==0 and unit.get('phase') in ('main','closing') and take<hi-lo:lo=hi-take
+            c_rank=rank_by_id.get(c['clip_id']);fallback=c_rank is None
+            reason=(c_rank or {}).get('reason') or '补足时长：采用所选范围内尚未使用的泛素材画面'
+            option=candidate_option(c,lo,lo+take,reason)
+            items.append(dict(option,id='shot:'+uid+':'+str(cursor),kind='shot',start_ms=cursor,end_ms=cursor+take,duration_ms=take,
+                text_ids=[uid],phase=unit.get('phase'),alternatives=[],coverage_fallback=fallback))
+            if unit.get('phase')=='main':family_used=story.family(c)
+            used.setdefault(c['asset_id'],[]).append((lo,lo+take));used_groups.add(visual_group(c));blocked.update(c.get('visual_conflicts',[]));cursor+=take;last_asset=c['asset_id']
+            if wanted and c['clip_id']==wanted:preferred_cursor+=1
+            elif wanted and not any(x[1]['clip_id']==wanted for x in choices):preferred_cursor+=1
+    items.sort(key=lambda x:x['start_ms'])
+    validate_timeline(items,project['duration_ms'])
+    # Same-duration shot options are separate from variable-duration paragraph recommendations.
+    for item in items:
+        if item['kind']!='shot':continue
+        other={}
+        for i in items:
+            if i is item or i['kind']=='gap':continue
+            other.setdefault(i['asset_id'],[]).append((i['source_start_ms'],i['source_end_ms']))
+        other_groups={i.get('visual_group_id') for i in items if i is not item and i['kind']!='gap'}
+        other_blocked={cid for i in items if i is not item for cid in i.get('visual_conflicts',[])}
+        alts=[];seen={item['clip_id']}
+        for c in (pools.get(item['text_ids'][0],[]) if top_k>1 else []):
+            if c['clip_id'] in seen or visual_group(c) in other_groups or c.get('visual_key',c['clip_id']) in other_blocked:continue
+            spans=source_ranges(c,other)
+            span=next(((a,b) for a,b in spans if b-a>=item['duration_ms']),None)
+            if span:
+                alts.append(candidate_option(c,span[0],span[0]+item['duration_ms'],c.get('reason')));seen.add(c['clip_id'])
+            if len(alts)>=top_k-1:break
+        item['alternatives']=alts
+    shortage=sum(i['duration_ms'] for i in items if i['kind']=='gap')
+    recommendations=[]
+    for unit in units:
+        candidates=pools.get(unit['unit_id'],[])[:top_k]
+        recommendations.append(dict(unit_id=unit['unit_id'],segment_ids=unit['segment_ids'],text=unit['original_text'],
+            phase=unit.get('phase'),phase_label=unit.get('phase_label'),
+            start_ms=unit['estimated_start_ms'],end_ms=unit['estimated_end_ms'],top_k=top_k,
+            candidates=[dict(candidate_option(c,c['start_ms'],c['end_ms']),rank=n+1,relation=c.get('relation','support')) for n,c in enumerate(candidates)],
+            preferred_clip_ids=preferences.get(unit['unit_id'],[]),
+            used_item_ids=[i['id'] for i in items if unit['unit_id'] in i['text_ids'] and i['kind']=='shot']))
+    return dict(version=VERSION,matching_profile='fast',top_k=top_k,units=units,items=items,recommendations=recommendations,
+        shots=[i for i in items if i['kind']=='shot'],gaps=[i for i in items if i['kind']=='gap'],matched_count=sum(i['kind']=='shot' for i in items),
+        gap_count=sum(i['kind']=='gap' for i in items),shortage_ms=shortage,available_unique_ms=available,required_free_ms=required,
+        plan_complete=shortage==0,review_pending=False,unresolved_issues=[] if not shortage else [dict(id='source-shortage',issue_type='time',reason='满足视觉互斥和可用范围的画面还缺 '+str(round(shortage/1000,3))+' 秒，请增加素材范围或调整预计时长')])
+
+
+def check_offline_option(db,option):
+    """Validate persisted offline provenance without claiming a new visual review."""
+    proof=option.get('analysis_provenance',{})
+    row=db.execute("SELECT asset_id,fingerprint,body,status FROM production_visual_runs WHERE id=?",(proof.get('analysis_id'),)).fetchone()
+    if row is None or row['status']!='done' or row['asset_id']!=option['asset_id'] or row['fingerprint']!=option['fingerprint']:
+        raise ProjectConflict('素材离线分析已变化，请重新匹配')
+    import json
+    clips=json.loads(row['body']).get('clips',[])
+    expected=proof.get('analysis_id','')+':'
+    clip=next((c for c in clips if expected+c['clip_id']==proof.get('clip_id')),None)
+    if clip is None or not clip['start_ms']<=option['source_start_ms']<option['source_end_ms']<=clip['end_ms']:
+        raise ValueError('推荐区间超出已有离线分析片段')

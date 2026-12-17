@@ -1,0 +1,71 @@
+# 废案：说明清理后为空即抛错；当前方案见 matching_recovery_20261204.md。
+"""Parse one copy-led story plan into the existing units and candidate pools."""
+import copy
+
+from app.production.production_intents import clean_prose
+
+
+def prose(value, name, limit=1000):
+    if not isinstance(value,str) or not value.strip() or len(value)>limit:
+        raise ValueError(name+'格式无效')
+    result=clean_prose(value)[0]
+    if not result:raise ValueError(name+'需要具体的画面表达')
+    return result
+
+
+def parse(project,response,catalog,hook_candidate_ids=None,require_ending=False,facts_catalog=None):
+    """Anchor paragraphs to original sentences; retain model order and evidence."""
+    from app.video.video_fast_matching import source_ranges
+    paragraphs=response.get('paragraphs')
+    segments=project['segments'];by_segment={s['id']:i for i,s in enumerate(segments)}
+    if not isinstance(paragraphs,list) or not 1<=len(paragraphs)<=min(8,len(segments)):
+        raise ValueError('文案配画段落格式无效')
+    existing={c['clip_id']:c for c in catalog};units=[];pools={};cursor=0
+    for n,row in enumerate(paragraphs):
+        first=by_segment.get(row.get('first_segment_id'));last=by_segment.get(row.get('last_segment_id'))
+        if first!=cursor or last is None or last<first:raise ValueError('配画段落需连续覆盖原文')
+        covered=segments[first:last+1];uid='N'+str(n+1)
+        purpose=prose(row.get('purpose'),'文案表达',240)
+        progression=prose(row.get('visual_progression'),'画面推进',600)
+        phase='opening' if n==0 and len(paragraphs)>1 else 'closing' if n==len(paragraphs)-1 and len(paragraphs)>1 else 'main'
+        units.append(dict(unit_id=uid,id=uid,narrative_plan=True,phase=phase,phase_label=purpose,
+            segment_ids=[s['id'] for s in covered],first_segment_id=covered[0]['id'],last_segment_id=covered[-1]['id'],
+            original_text=''.join(s['text'] for s in covered),expression_intent=purpose,intent=purpose,
+            visual_requirement=progression,visual_progression=progression,
+            estimated_start_ms=covered[0]['start_ms'],estimated_end_ms=covered[-1]['end_ms']))
+        if n==0 and hook_candidate_ids:
+            units[-1].update(hook_candidate_ids=list(hook_candidate_ids),hook_end_ms=segments[0]['end_ms'])
+        choices=row.get('candidates')
+        if not isinstance(choices,list) or not 1<=len(choices)<=12:raise ValueError('请选择段落的连续画面')
+        chosen=[];seen=set()
+        for choice in choices:
+            cid=choice.get('clip_id');c=existing.get(cid)
+            if c is None or cid in seen:raise ValueError('配画候选引用无效')
+            selected=choice.get('use_id');uses=c.get('suitable_contents',[])
+            if (uses and selected not in {u['use_id'] for u in uses}) or (not uses and selected is not None):
+                raise ValueError('请选择片段已有的画面用途')
+            duration=choice.get('duration_ms')
+            if type(duration) is not int or not 1<=duration<=project['duration_ms']:raise ValueError('计划镜头时长无效')
+            reason=prose(choice.get('reason'),'配画方法')
+            candidate=dict(copy.deepcopy(c),selected_use_id=selected,planned_duration_ms=duration,
+                reason=reason,relation='support',narrative_plan=True,continuous_process=False)
+            if 'source_start_ms' in choice or 'source_end_ms' in choice:
+                a=choice.get('source_start_ms');b=choice.get('source_end_ms')
+                ranges=source_ranges(candidate,{})
+                if type(a) is not int or type(b) is not int or not c['start_ms']<=a<b<=c['end_ms'] or not any(lo<=a<b<=hi for lo,hi in ranges):
+                    raise ValueError('计划截取需位于所选用途的动作区间内')
+                candidate.update(source_start_ms=a,source_end_ms=b)
+            chosen.append(candidate)
+            seen.add(cid)
+        pools[uid]=chosen;cursor=last+1
+    if cursor!=len(segments):raise ValueError('配画段落需覆盖文案结尾')
+    ending=response.get('ending')
+    if require_ending or ending is not None:
+        from app.video.video_story_ending import resolve
+        resolved=resolve(units,pools,ending,facts_catalog if facts_catalog is not None else catalog)
+        if resolved:
+            anchor=resolved['anchor'];purpose=resolved['purpose']
+            purpose=clean_prose(purpose)[0] if isinstance(purpose,str) else ''
+            units[-1].update(ending_state=resolved['state'],ending_purpose=purpose or units[-1]['expression_intent'],
+                ending_clip_id=anchor['clip_id'],ending_use_id=anchor.get('selected_use_id'),ending_duration_ms=resolved['length'],ending_adjustments=resolved['adjustments'])
+    return units,pools

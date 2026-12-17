@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>穿搭素材库 · Stitchflow</title>
+<link rel="stylesheet" href="/ui.css?v=bal20261217">
+<style>
+[hidden]{display:none!important}
+.ol-stores{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:14px}
+.ol-store-card{border:1px solid #e6e4df;border-radius:11px;background:#faf9f6;padding:12px 14px;cursor:pointer;transition:border-color .15s,background .15s;display:grid;gap:6px;text-align:left}
+.ol-store-card:hover{border-color:#c9c5bc;background:#f4f2ec}
+.ol-store-card.active{border-color:#18181b;background:#fff;box-shadow:0 2px 10px rgba(24,24,27,.07)}
+.ol-store-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ol-store-top b{font-size:14.5px;color:#18181b}
+.ol-store-stats{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:#52525b}
+.ol-badge{display:inline-flex;align-items:center;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:500;white-space:nowrap}
+.ol-badge.ok{color:#157347;background:#ecfdf3;border:1px solid #cbead8}
+.ol-badge.warn{color:#9a6700;background:#fffbeb;border:1px solid #fde68a}
+.ol-badge.muted{color:#52525b;background:#f4f3ef;border:1px solid #e6e4df}
+.ol-badge.model{color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe}
+.ol-badge.daily{color:#7c2d12;background:#fff7ed;border:1px solid #fed7aa}
+.ol-badge.browse{color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4}
+.ol-badge.short{color:#b42318;background:#fef3f2;border:1px solid #fecdca}
+
+.ol-toolbar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ol-toolbar label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:500;color:#475569;min-width:128px}
+.ol-toolbar select,.ol-toolbar input{height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #d6d3cd;border-radius:8px;background:#fff;font-size:13px;color:#18181b}
+.ol-toolbar button,.page-actions .ol-act-btn{height:36px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;font-size:13px;border-radius:8px;white-space:nowrap;cursor:pointer}
+.ol-search-wrap{flex:1;min-width:200px;max-width:340px}
+
+.ol-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px;color:#52525b}
+.ol-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:13px}
+.ol-card{display:flex;flex-direction:column;padding:9px;border:1px solid #e6e4df;border-radius:11px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.ol-card:hover{border-color:#ccc8bf;box-shadow:0 4px 16px rgba(15,23,42,.06)}
+.ol-card.dim{opacity:.72;background:#fafaf8}
+.ol-thumb{position:relative;aspect-ratio:9/16;border-radius:8px;overflow:hidden;background:#141416;cursor:pointer}
+.ol-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ol-thumb .ol-check{position:absolute;top:8px;left:8px;z-index:2;width:17px;height:17px;accent-color:#18181b;cursor:pointer}
+.ol-thumb .ol-dur{position:absolute;right:8px;bottom:8px;background:rgba(15,23,42,.74);color:#fff;font-size:11px;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums}
+.ol-thumb .ol-cat-tag{position:absolute;top:8px;right:8px;background:rgba(24,24,27,.78);color:#fff;font-size:11px;padding:2px 8px;border-radius:99px;backdrop-filter:blur(4px)}
+.ol-body{padding:9px 2px 7px;display:grid;gap:5px}
+.ol-body b{font-size:13px;font-weight:600;color:#18181b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ol-body small{font-size:11.5px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ol-pills{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.ol-actions{display:flex;gap:6px;margin-top:auto;padding-top:8px;border-top:1px solid #f2f0eb}
+.ol-actions button{flex:1;height:30px;padding:0 8px;font-size:12px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.ol-btn-primary{background:#18181b;color:#fff;border:1px solid #18181b}
+.ol-btn-primary:hover:not(:disabled){background:#27272a}
+.ol-btn-soft{background:#f4f3ef;color:#18181b;border:1px solid #e6e4df}
+.ol-btn-soft:hover{background:#eae8e2}
+.ol-btn-danger{flex:0 0 auto!important;color:#b42318;background:#fef3f2;border:1px solid #fecdca;padding:0 10px!important}
+.ol-btn-danger:hover{background:#fee4e2}
+
+dialog.ol-dlg{width:min(760px,94vw);max-height:90vh;border:1px solid #e6e4df;border-radius:14px;padding:18px 22px;box-shadow:0 24px 64px rgba(15,23,42,.22);background:#fff}
+dialog.ol-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
+.ol-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ol-space{flex:1}
+.ol-dlg video{width:100%;max-height:62vh;background:#0f1012;border-radius:10px;object-fit:contain}
+.ol-up-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}
+.ol-field{display:grid;gap:5px;font-size:12px;font-weight:500;color:#3f3f46}
+.ol-field select,.ol-field input{height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #d6d3cd;border-radius:8px;background:#fff;font-size:13px;color:#18181b;width:100%}
+.ol-drop{border:1.5px dashed #d4d1c9;background:#faf9f7;border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.ol-drop.drag{border-color:#18181b;background:#f1f0ec}
+.ol-empty{padding:44px 20px;text-align:center;color:#71717a;border:1px dashed #dfdcd5;border-radius:12px;background:#faf9f6}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <main class="workspace">
+    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">穿搭素材库</div></header>
+    <div class="content">
+      <div class="page-intro">
+        <div>
+          <h1>穿搭素材库</h1>
+          <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">管理各门店「模特上身（按日期）」「店内日常」「顾客逛店」三类实拍素材，供「模特穿搭」对标 T12Label 风格随机整合。</p>
+        </div>
+        <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="ol-act-btn ol-btn-soft" href="/model-outfits" style="text-decoration:none">前往模特穿搭 →</a>
+          <button id="btn-scan" class="ol-act-btn ol-btn-soft" type="button">重新扫描</button>
+          <button id="btn-upload" class="ol-act-btn ol-btn-primary" type="button">＋ 上传素材</button>
+        </div>
+      </div>
+
+      <section class="ol-stores" id="store-cards"></section>
+
+      <div class="ol-toolbar">
+        <label>门店
+          <select id="f-store"><option value="">全部门店</option></select>
+        </label>
+        <label>素材分类
+          <select id="f-cat">
+            <option value="">全部分类</option>
+            <option value="model_tryon">模特上身（按日期）</option>
+            <option value="store_daily">店内日常（通用）</option>
+            <option value="customer_browse">顾客逛店（通用）</option>
+          </select>
+        </label>
+        <label>拍摄日期
+          <select id="f-date"><option value="">全部日期</option></select>
+        </label>
+        <label class="ol-search-wrap">搜索文件名
+          <input id="f-q" type="search" placeholder="输入文件名关键词…">
+        </label>
+        <button id="btn-reset" class="ol-btn-soft" type="button">重置筛选</button>
+        <button id="btn-del-sel" class="ol-btn-danger" type="button" hidden>删除选中 (<span id="sel-cnt">0</span>)</button>
+      </div>
+
+      <div class="ol-meta-bar">
+        <span id="summary-text">正在加载素材库…</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px">
+          <input id="chk-all" type="checkbox" style="accent-color:#18181b"> 全选当前筛选结果
+        </label>
+      </div>
+
+      <section class="ol-cards" id="asset-grid"></section>
+      <div class="ol-empty" id="empty-box" hidden>当前筛选条件下暂无素材。</div>
+    </div>
+  </main>
+</div>
+
+<!-- Preview Dialog -->
+<dialog class="ol-dlg" id="dlg-preview">
+  <div class="ol-row" style="margin-bottom:10px">
+    <div>
+      <strong id="pv-title" style="font-size:15px">素材预览</strong>
+      <div id="pv-sub" style="font-size:12px;color:#64748b;margin-top:2px"></div>
+    </div>
+    <span class="ol-space"></span>
+    <button class="ol-btn-soft" type="button" onclick="document.getElementById('dlg-preview').close()">关闭</button>
+  </div>
+  <video id="pv-video" controls playsinline preload="metadata"></video>
+</dialog>
+
+<!-- Upload Dialog -->
+<dialog class="ol-dlg" id="dlg-upload" style="width:min(560px,94vw)">
+  <div class="ol-row" style="margin-bottom:8px">
+    <strong style="font-size:15.5px">上传穿搭素材</strong>
+    <span class="ol-space"></span>
+    <button class="ol-btn-soft" type="button" onclick="document.getElementById('dlg-upload').close()">关闭</button>
+  </div>
+  <p style="margin:0 0 8px;font-size:12.5px;color:#64748b">「店内日常」「顾客逛店」作为门店通用泛素材存储；「模特上身」按拍摄日期分批管理。</p>
+  <div class="ol-up-grid">
+    <label class="ol-field">所属门店
+      <select id="up-store"></select>
+    </label>
+    <label class="ol-field">素材分类
+      <select id="up-cat">
+        <option value="model_tryon">模特上身（按日期）</option>
+        <option value="store_daily">店内日常（通用泛素材）</option>
+        <option value="customer_browse">顾客逛店（通用泛素材）</option>
+      </select>
+    </label>
+    <label class="ol-field" id="up-date-wrap">拍摄日期（如 12.16）
+      <input id="up-date" type="text" placeholder="例如 12.16">
+    </label>
+  </div>
+  <div class="ol-drop" id="up-drop">
+    <input id="up-files" type="file" accept="video/*,.mov,.mp4,.m4v,.mkv,.webm" multiple hidden>
+    <div style="font-size:13.5px;font-weight:600;color:#18181b">点击选择或拖拽视频文件到此处</div>
+    <div id="up-file-hint" style="font-size:12px;color:#71717a;margin-top:5px">支持 .mov / .mp4 / .m4v 等常见竖屏视频，可一次多选</div>
+  </div>
+  <div class="ol-row" style="margin-top:14px;justify-content:flex-end">
+    <span id="up-status" style="font-size:12.5px;color:#64748b;margin-right:auto"></span>
+    <button class="ol-btn-soft" type="button" onclick="document.getElementById('dlg-upload').close()">取消</button>
+    <button class="ol-btn-primary" id="up-submit" type="button" style="height:36px;padding:0 16px;border-radius:8px">开始上传并解析</button>
+  </div>
+</dialog>
+
+<script src="/ui-common.js?v=bal20261217"></script>
+<script>
+UI.setNav('/outfit-library', '穿搭素材库');
+
+const API = '/api/model-outfits';
+const $ = id => document.getElementById(id);
+const state = {
+  catalog: null,
+  selected: new Set(),
+  uploadFiles: [],
+};
+
+function fmtDur(ms){
+  const s = Math.max(0, (ms||0)/1000);
+  return s >= 60 ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}` : `${s.toFixed(1)}s`;
+}
+
+function catBadgeClass(cat){
+  return cat === 'model_tryon' ? 'model' : (cat === 'store_daily' ? 'daily' : 'browse');
+}
+
+async function loadCatalog(){
+  const data = await UI.request(`${API}/catalog`);
+  state.catalog = data;
+  // Populate store select
+  const curStore = $('f-store').value;
+  $('f-store').innerHTML = '<option value="">全部门店</option>' +
+    data.stores.map(s => `<option value="${s.store}">${s.store} (${s.model_tryon + s.store_daily + s.customer_browse})</option>`).join('');
+  if ([...$('f-store').options].some(o => o.value === curStore)) $('f-store').value = curStore;
+
+  $('up-store').innerHTML = data.stores.map(s => `<option value="${s.store}">${s.store}</option>`).join('');
+  if (curStore) $('up-store').value = curStore;
+
+  syncDateOptions();
+  renderStoreCards();
+  renderGrid();
+}
+
+function syncDateOptions(){
+  if (!state.catalog) return;
+  const st = $('f-store').value;
+  const curDate = $('f-date').value;
+  const dates = new Set();
+  for (const s of state.catalog.stores){
+    if (!st || s.store === st){
+      for (const d of (s.dates || [])) dates.add(d);
+    }
+  }
+  const sorted = [...dates];
+  $('f-date').innerHTML = '<option value="">全部日期</option>' +
+    sorted.map(d => `<option value="${d}">${d}</option>`).join('');
+  if (sorted.includes(curDate)) $('f-date').value = curDate;
+}
+
+function renderStoreCards(){
+  const curStore = $('f-store').value;
+  const wrap = $('store-cards');
+  wrap.innerHTML = '';
+  for (const s of (state.catalog?.stores || [])){
+    const total = s.model_tryon + s.store_daily + s.customer_browse;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ol-store-card' + (curStore === s.store ? ' active' : '');
+    const statusHtml = s.ready
+      ? `<span class="ol-badge ok">素材齐全 · 可创作</span>`
+      : `<span class="ol-badge warn">缺 ${s.missing.join(' / ')}</span>`;
+    btn.innerHTML = `
+      <div class="ol-store-top">
+        <b>${s.store} <span style="font-weight:400;color:#71717a;font-size:12.5px">(${total} 条)</span></b>
+        ${statusHtml}
+      </div>
+      <div class="ol-store-stats">
+        <span>模特上身 <b>${s.model_tryon}</b>${s.dates.length ? `（${s.dates.join('、')}）` : ''}</span>
+        <span>店内日常 <b>${s.store_daily}</b></span>
+        <span>顾客逛店 <b>${s.customer_browse}</b></span>
+      </div>`;
+    btn.onclick = () => {
+      $('f-store').value = (curStore === s.store) ? '' : s.store;
+      syncDateOptions();
+      renderStoreCards();
+      renderGrid();
+    };
+    wrap.append(btn);
+  }
+}
+
+function filteredItems(){
+  const items = state.catalog?.items || [];
+  const st = $('f-store').value;
+  const cat = $('f-cat').value;
+  const dt = $('f-date').value;
+  const q = $('f-q').value.trim().toLowerCase();
+  return items.filter(it => {
+    if (st && it.store !== st) return false;
+    if (cat && it.category !== cat) return false;
+    if (dt && it.shoot_date !== dt) return false;
+    if (q && !it.filename.toLowerCase().includes(q) && !it.rel.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function updateSelectionBar(){
+  const n = state.selected.size;
+  $('sel-cnt').textContent = n;
+  $('btn-del-sel').hidden = n === 0;
+}
+
+function renderGrid(){
+  const items = filteredItems();
+  const grid = $('asset-grid');
+  grid.innerHTML = '';
+  $('empty-box').hidden = items.length > 0;
+  const usable = items.filter(i => !i.too_short && !i.is_duplicate).length;
+  $('summary-text').textContent = `当前筛选共 ${items.length} 条素材（有效可混剪 ${usable} 条，总库 ${state.catalog?.total || 0} 条）`;
+  $('chk-all').checked = items.length > 0 && items.every(i => state.selected.has(i.id));
+
+  for (const it of items){
+    const card = document.createElement('article');
+    card.className = 'ol-card' + ((it.too_short || it.is_duplicate) ? ' dim' : '');
+    const subParts = [it.store];
+    if (it.shoot_date) subParts.push(it.shoot_date);
+    else subParts.push('门店通用');
+    if (it.width && it.height) subParts.push(`${it.width}×${it.height}`);
+
+    const extraPills = [];
+    extraPills.push(`<span class="ol-badge ${catBadgeClass(it.category)}">${it.category_label}</span>`);
+    if (it.too_short) extraPills.push('<span class="ol-badge short">偏短跳过</span>');
+    if (it.color_abnormal) extraPills.push('<span class="ol-badge short">冷色异常跳过</span>');
+    else if (it.cold_ratio >= 0.1) extraPills.push('<span class="ol-badge warn">已自动避开冷色段</span>');
+    if (it.is_duplicate) extraPills.push('<span class="ol-badge warn">重复文件</span>');
+
+    card.innerHTML = `
+      <div class="ol-thumb">
+        <input class="ol-check" type="checkbox" ${state.selected.has(it.id) ? 'checked' : ''} aria-label="选择素材">
+        <img src="${it.cover_url}" loading="lazy" alt="${it.filename}">
+        <span class="ol-cat-tag">${it.category_label}</span>
+        <span class="ol-dur">${fmtDur(it.duration_ms)}</span>
+      </div>
+      <div class="ol-body">
+        <b title="${it.filename}">${it.filename}</b>
+        <small>${subParts.join(' · ')}</small>
+        <div class="ol-pills">${extraPills.join('')}</div>
+      </div>
+      <div class="ol-actions">
+        <button type="button" class="ol-btn-soft act-pv">预览原片</button>
+        <button type="button" class="ol-btn-danger act-del">删除</button>
+      </div>`;
+
+    const chk = card.querySelector('.ol-check');
+    chk.onclick = e => e.stopPropagation();
+    chk.onchange = () => {
+      if (chk.checked) state.selected.add(it.id); else state.selected.delete(it.id);
+      updateSelectionBar();
+    };
+    const openPv = () => {
+      $('pv-title').textContent = it.filename;
+      $('pv-sub').textContent = `${it.store} · ${it.category_label}${it.shoot_date ? ' · ' + it.shoot_date : ' · 通用泛素材'} · ${fmtDur(it.duration_ms)} · ${it.width}×${it.height}`;
+      const v = $('pv-video');
+      v.src = it.preview_url;
+      v.currentTime = 0;
+      $('dlg-preview').showModal();
+      v.play().catch(()=>{});
+    };
+    card.querySelector('.ol-thumb').onclick = openPv;
+    card.querySelector('.act-pv').onclick = openPv;
+    card.querySelector('.act-del').onclick = async () => {
+      if (!confirm(`确定删除素材「${it.filename}」吗？磁盘原文件也会同步删除。`)) return;
+      try {
+        await UI.request(`${API}/delete-assets`, {method:'POST', body:{ids:[it.id]}});
+        state.selected.delete(it.id);
+        updateSelectionBar();
+        UI.toast('已删除素材');
+        await loadCatalog();
+      } catch (e){ UI.toast(e.message, true); }
+    };
+    grid.append(card);
+  }
+}
+
+$('dlg-preview').addEventListener('close', () => {
+  const v = $('pv-video');
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+});
+
+$('f-store').onchange = () => { syncDateOptions(); renderStoreCards(); renderGrid(); };
+$('f-cat').onchange = () => renderGrid();
+$('f-date').onchange = () => renderGrid();
+$('f-q').oninput = () => renderGrid();
+$('btn-reset').onclick = () => {
+  $('f-store').value = '';
+  $('f-cat').value = '';
+  $('f-date').value = '';
+  $('f-q').value = '';
+  syncDateOptions();
+  renderStoreCards();
+  renderGrid();
+};
+
+$('chk-all').onchange = () => {
+  const items = filteredItems();
+  if ($('chk-all').checked) items.forEach(i => state.selected.add(i.id));
+  else items.forEach(i => state.selected.delete(i.id));
+  updateSelectionBar();
+  renderGrid();
+};
+
+$('btn-del-sel').onclick = async () => {
+  const ids = [...state.selected];
+  if (!ids.length) return;
+  if (!confirm(`确定删除选中的 ${ids.length} 条素材吗？磁盘原文件也会同步删除。`)) return;
+  try {
+    await UI.request(`${API}/delete-assets`, {method:'POST', body:{ids}});
+    state.selected.clear();
+    updateSelectionBar();
+    UI.toast(`已删除 ${ids.length} 条素材`);
+    await loadCatalog();
+  } catch (e){ UI.toast(e.message, true); }
+};
+
+$('btn-scan').onclick = async () => {
+  const btn = $('btn-scan');
+  btn.disabled = true; btn.textContent = '扫描中…';
+  try {
+    const r = await UI.request(`${API}/scan`, {method:'POST', body:{}});
+    UI.toast(`扫描完成：新增 ${r.added} 条，更新 ${r.updated} 条，总计 ${r.total} 条`);
+    await loadCatalog();
+  } catch (e){ UI.toast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = '重新扫描'; }
+};
+
+// Upload dialog logic
+function toggleUploadDate(){
+  $('up-date-wrap').hidden = $('up-cat').value !== 'model_tryon';
+}
+$('up-cat').onchange = toggleUploadDate;
+$('btn-upload').onclick = () => {
+  state.uploadFiles = [];
+  $('up-files').value = '';
+  $('up-file-hint').textContent = '支持 .mov / .mp4 / .m4v 等常见竖屏视频，可一次多选';
+  $('up-status').textContent = '';
+  if (!$('up-date').value){
+    const d = new Date();
+    $('up-date').value = `${d.getMonth()+1}.${d.getDate()}`;
+  }
+  toggleUploadDate();
+  $('dlg-upload').showModal();
+};
+
+const drop = $('up-drop');
+drop.onclick = () => $('up-files').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('drag');
+  setUploadFiles([...e.dataTransfer.files]);
+};
+$('up-files').onchange = e => setUploadFiles([...e.target.files]);
+function setUploadFiles(list){
+  state.uploadFiles = list;
+  $('up-file-hint').textContent = list.length
+    ? `已选择 ${list.length} 个文件（${list.slice(0,3).map(f=>f.name).join('、')}${list.length>3?' 等':''}）`
+    : '支持 .mov / .mp4 / .m4v 等常见竖屏视频，可一次多选';
+}
+
+$('up-submit').onclick = async () => {
+  if (!state.uploadFiles.length){ UI.toast('请先选择视频文件', true); return; }
+  const store = $('up-store').value;
+  const cat = $('up-cat').value;
+  const dt = $('up-date').value.trim();
+  if (cat === 'model_tryon' && !dt){ UI.toast('上传模特上身素材请填写拍摄日期（如 12.16）', true); return; }
+  const btn = $('up-submit');
+  btn.disabled = true; btn.textContent = '上传解析中…';
+  $('up-status').textContent = `正在上传 ${state.uploadFiles.length} 个文件…`;
+  try {
+    const fd = new FormData();
+    fd.append('store', store);
+    fd.append('category', cat);
+    if (cat === 'model_tryon') fd.append('shoot_date', dt);
+    for (const f of state.uploadFiles) fd.append('files', f, f.name);
+    const res = await fetch(`${API}/upload`, {method:'POST', body: fd});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '上传失败');
+    UI.toast(`上传成功：入库 ${data.saved} 条素材`);
+    $('dlg-upload').close();
+    await loadCatalog();
+  } catch (e){
+    $('up-status').textContent = e.message;
+    UI.toast(e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '开始上传并解析';
+  }
+};
+
+loadCatalog().catch(e => UI.toast(e.message, true));
+</script>
+</body>
+</html>

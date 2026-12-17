@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>口播文案 · Stitchflow</title>
+  <link rel="stylesheet" href="/ui.css?v=bal20261217">
+  <link rel="stylesheet" href="/analysis-ui.css?v=studio4">
+  <link rel="stylesheet" href="/analysis-tasks-ui.css?v=studio4">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs" id="breadcrumbs">口播文案</div>
+        
+      </header>
+      <div class="content">
+        <div class="page-intro">
+          <div><h1>口播文案</h1></div>
+          <div class="page-actions">
+            <button id="transcription-tasks" data-label="转写任务">转写任务</button>
+            <button id="analysis-tasks">分析任务</button>
+            <a class="page-link primary" href="/videos">前往视频素材</a>
+          </div>
+        </div>
+        <section class="card">
+          <div class="toolbar">
+            <b>文案列表</b><div class="spacer"></div>
+            <span class="selection-badge" id="selected-count">已选 0 条</span>
+            <button type="button" class="primary" id="bulk-analyze" disabled>批量分析</button>
+            <button id="records-refresh">刷新</button>
+          </div>
+          <div class="filters" id="records-filters">
+            <input id="op-title" placeholder="搜索视频标题">
+            <input id="op-video-id" placeholder="搜索视频 ID">
+            <input id="op-account-keyword" placeholder="搜索账号名称">
+            <select id="op-account"><option value="">全部账号</option></select>
+            <select id="op-status">
+              <option value="">全部转写状态</option>
+              <option value="done">已完成</option>
+              <option value="no_speech">无有效口播</option>
+            </select>
+            <select id="op-analysis-status" aria-label="分析状态">
+              <option value="">全部分析状态</option>
+              <option value="pending">待分析</option>
+              <option value="queued">排队中</option>
+              <option value="running">分析中</option>
+              <option value="done">已完成</option>
+              <option value="failed">分析失败</option>
+              <option value="interrupted">已中断</option>
+              <option value="stale">需更新</option>
+            </select>
+            <button id="op-query" class="primary">查询</button>
+            <button id="op-reset">重置</button>
+          </div>
+          <div class="table-wrap">
+            <table class="transcript-table">
+              <thead>
+                <tr>
+                  <th><input type="checkbox" id="check-all" aria-label="选择当前页"></th>
+                  <th>视频</th><th>对标账号</th><th>时长</th><th>文案字数</th>
+                  <th>分句</th><th>转写状态</th><th>分析状态</th><th>更新时间</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="records-body"><tr><td colspan="10" class="empty">正在读取口播文案…</td></tr></tbody>
+            </table>
+          </div>
+          <div id="records-pagination" class="pagination"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/ui-common.js?v=bal20261217"></script>
+  <script src="/audience-analysis-ui.js"></script>
+  <script src="/operations.js?v=rename20261215"></script>
+  <script src="/analysis-tasks-ui.js"></script>
+</body>
+</html>

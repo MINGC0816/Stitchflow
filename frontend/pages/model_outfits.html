@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模特穿搭 · Stitchflow</title>
+<link rel="stylesheet" href="/ui.css?v=bal20261217">
+<style>
+[hidden]{display:none!important}
+.mo-btn{height:36px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;font-size:13px;border-radius:8px;white-space:nowrap;cursor:pointer;text-decoration:none}
+.mo-btn-primary{background:#18181b;color:#fff;border:1px solid #18181b}
+.mo-btn-primary:hover:not(:disabled){background:#27272a}
+.mo-btn-primary:disabled{opacity:.55;cursor:not-allowed}
+.mo-btn-soft{background:#f4f3ef;color:#18181b;border:1px solid #e6e4df}
+.mo-btn-soft:hover:not(:disabled){background:#eae8e2}
+.mo-btn-danger{color:#b42318;background:#fef3f2;border:1px solid #fecdca}
+.mo-btn-danger:hover{background:#fee4e2}
+.mo-btn-sm{height:30px;padding:0 10px;font-size:12px;border-radius:7px}
+
+.mo-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.mo-pill.done{color:#157347;background:#ecfdf3;border:1px solid #cbead8}
+.mo-pill.running{color:#9a6700;background:#fffbeb;border:1px solid #fde68a}
+.mo-pill.failed{color:#b42318;background:#fef3f2;border:1px solid #fecdca}
+.mo-pill.idle{color:#52525b;background:#f4f3ef;border:1px solid #e6e4df}
+.mo-pill.model{color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe}
+.mo-pill.daily{color:#7c2d12;background:#fff7ed;border:1px solid #fed7aa}
+.mo-pill.browse{color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4}
+
+/* Landing table */
+.mo-table-wrap{border:1px solid #e6e4df;border-radius:12px;background:#fff;overflow:hidden}
+.mo-table-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #ece9e2;background:#faf9f6}
+.mo-table{width:100%;border-collapse:collapse;font-size:13px}
+.mo-table th{text-align:left;font-weight:600;color:#52525b;padding:10px 14px;border-bottom:1px solid #ece9e2;background:#fcfbf9;font-size:12px}
+.mo-table td{padding:12px 14px;border-bottom:1px solid #f2f0eb;vertical-align:middle}
+.mo-table tr:last-child td{border-bottom:none}
+.mo-table tr:hover td{background:#faf9f6}
+.mo-proj-cell{display:flex;align-items:center;gap:11px;min-width:220px}
+.mo-proj-thumb{width:40px;height:64px;border-radius:6px;object-fit:cover;background:#18181b;flex-shrink:0}
+.mo-proj-title{font-weight:600;color:#18181b;font-size:13.5px;line-height:1.35}
+.mo-proj-sub{font-size:11.5px;color:#71717a;margin-top:2px}
+.mo-empty{padding:52px 20px;text-align:center;color:#71717a}
+
+/* Workbench layout */
+.mo-wb-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.mo-wb-grid{grid-template-columns:1fr}}
+.mo-panel{border:1px solid #e6e4df;border-radius:12px;background:#fff;padding:14px 16px}
+.mo-sticky{position:sticky;top:16px}
+.mo-player-box{position:relative;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#111214;margin-bottom:12px}
+.mo-player-box video,.mo-player-box img{width:100%;height:100%;object-fit:contain;display:block}
+.mo-player-tag{position:absolute;top:10px;left:10px;background:rgba(15,23,42,.74);color:#fff;font-size:11.5px;padding:3px 9px;border-radius:99px;backdrop-filter:blur(4px)}
+
+.mo-progress{height:7px;background:#ece9e2;border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.mo-progress > div{height:100%;background:#18181b;transition:width .25s ease;width:0}
+
+.mo-cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.mo-field{display:grid;gap:4px;font-size:12px;font-weight:500;color:#475569}
+.mo-field input,.mo-field select,.mo-field textarea{box-sizing:border-box;width:100%;border:1px solid #d6d3cd;border-radius:8px;background:#fff;font-size:13px;color:#18181b;font-family:inherit}
+.mo-field input,.mo-field select{height:36px;padding:0 10px}
+.mo-field textarea{padding:9px 11px;line-height:1.55;resize:vertical}
+
+/* Storyboard shots */
+.mo-shots-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:10px;margin-top:12px}
+.mo-shot{border:1px solid #e6e4df;border-radius:10px;background:#faf9f6;padding:7px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s}
+.mo-shot:hover{border-color:#bbb6ac;background:#fff}
+.mo-shot.active{border-color:#18181b;box-shadow:0 0 0 1px #18181b}
+.mo-shot-thumb{position:relative;aspect-ratio:9/16;border-radius:7px;overflow:hidden;background:#141416;cursor:pointer}
+.mo-shot-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mo-shot-idx{position:absolute;top:6px;left:6px;background:rgba(24,24,27,.82);color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
+.mo-shot-dur{position:absolute;right:6px;bottom:6px;background:rgba(15,23,42,.76);color:#fff;font-size:11px;padding:1px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
+.mo-shot-name{font-size:11.5px;color:#3f3f46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mo-shot-acts{display:flex;gap:4px;margin-top:auto}
+.mo-shot-acts button{flex:1;height:25px;font-size:11px;border-radius:6px;border:1px solid #e2dfd8;background:#fff;color:#18181b;cursor:pointer;padding:0 4px}
+.mo-shot-acts button:hover{background:#f1efe9}
+.mo-shot-acts button.del{color:#b42318;border-color:#fecdca;background:#fef3f2;flex:0 0 auto;padding:0 6px}
+
+dialog.mo-dlg{width:min(740px,94vw);max-height:90vh;border:1px solid #e6e4df;border-radius:14px;padding:18px 22px;box-shadow:0 24px 64px rgba(15,23,42,.22);background:#fff}
+dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
+.mo-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mo-space{flex:1}
+.mo-avail-box{padding:9px 12px;border-radius:8px;font-size:12.5px;border:1px solid #e6e4df;background:#faf9f6;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mo-avail-box.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+
+/* Cover studio modal */
+.mo-cov-grid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;margin-top:12px}
+@media(max-width:720px){.mo-cov-grid{grid-template-columns:1fr}}
+.mo-cov-preview{aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#141416;border:1px solid #e6e4df}
+.mo-cov-preview img{width:100%;height:100%;object-fit:contain;display:block}
+.mo-preset-list{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.mo-preset-btn{padding:4px 10px;border-radius:99px;border:1px solid #d6d3cd;background:#faf9f6;font-size:12px;cursor:pointer;color:#18181b}
+.mo-preset-btn:hover{border-color:#18181b;background:#fff}
+
+/* Replace shot picker */
+.mo-picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:9px;max-height:58vh;overflow:auto;margin-top:10px;padding-right:4px}
+.mo-pick-card{border:1px solid #e6e4df;border-radius:9px;padding:6px;cursor:pointer;background:#fff;text-align:left;display:grid;gap:4px}
+.mo-pick-card:hover{border-color:#18181b}
+.mo-pick-card img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:#141416}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <main class="workspace">
+    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">模特穿搭</div></header>
+    <div class="content">
+
+      <!-- VIEW 1: Landing List View -->
+      <section id="view-list">
+        <div class="page-intro">
+          <div>
+            <h1>模特穿搭</h1>
+            <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">对标 T12Label 极简买手店风格：按门店与日期自动组合模特上身 + 店内日常/顾客逛店泛素材，接入文案工厂与 Qwen3-TTS 克隆配音一键成片。</p>
+          </div>
+          <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="mo-btn mo-btn-soft" href="/outfit-library">穿搭素材库</a>
+            <button id="btn-refresh-list" class="mo-btn mo-btn-soft" type="button">刷新</button>
+            <button id="btn-new-task" class="mo-btn mo-btn-primary" type="button">＋ 新建任务</button>
+          </div>
+        </div>
+
+        <div class="mo-table-wrap">
+          <div class="mo-table-head">
+            <strong style="font-size:14px">模特穿搭成片与任务列表</strong>
+            <span id="list-count" style="font-size:12.5px;color:#64748b">加载中…</span>
+          </div>
+          <div id="list-empty" class="mo-empty" hidden>
+            <div style="font-size:15px;font-weight:600;color:#18181b;margin-bottom:6px">还没有模特穿搭任务</div>
+            <p style="margin:0 0 14px;font-size:13px">选择一个门店和模特上身日期，再挑选一条文案工厂的口播文案，即可自动生成 T12Label 风格成片。</p>
+            <button class="mo-btn mo-btn-primary" type="button" onclick="openNewTaskModal()">＋ 新建模特穿搭任务</button>
+          </div>
+          <table class="mo-table" id="list-table" hidden>
+            <thead>
+              <tr>
+                <th>任务 / 门店批次</th>
+                <th>节奏与镜头构成</th>
+                <th>成片时长</th>
+                <th>配音与 BGM</th>
+                <th>状态</th>
+                <th style="text-align:right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="list-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Workbench View -->
+      <section id="view-workbench" hidden>
+        <div class="page-intro" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button id="btn-back-list" class="mo-btn mo-btn-soft" type="button">← 返回列表</button>
+            <div>
+              <h1 id="wb-heading" style="margin:0;font-size:20px">模特穿搭工作台</h1>
+              <div id="wb-sub" style="font-size:12.5px;color:#64748b;margin-top:2px"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="btn-open-cover" class="mo-btn mo-btn-soft" type="button">封面设置</button>
+            <button id="btn-reroll" class="mo-btn mo-btn-soft" type="button">↻ 换一批随机组合</button>
+            <button id="btn-export" class="mo-btn mo-btn-primary" type="button">渲染成片（TTS 配音）</button>
+          </div>
+        </div>
+
+        <div class="mo-wb-grid">
+          <!-- Left Sticky Preview & Export Card -->
+          <div class="mo-panel mo-sticky">
+            <div class="mo-player-box">
+              <span class="mo-player-tag" id="wb-player-tag">封面预览</span>
+              <img id="wb-cover-img" alt="封面预览" hidden>
+              <video id="wb-video" controls playsinline preload="metadata" hidden></video>
+            </div>
+            <div id="wb-export-box" style="margin-bottom:10px">
+              <div class="mo-row" style="justify-content:space-between;font-size:12.5px">
+                <span id="wb-exp-stage" style="color:#3f3f46">尚未渲染成片</span>
+                <strong id="wb-exp-pct" style="font-variant-numeric:tabular-nums"></strong>
+              </div>
+              <div class="mo-progress"><div id="wb-exp-bar"></div></div>
+              <div id="wb-exp-err" style="font-size:12px;color:#b42318;margin-top:4px" hidden></div>
+            </div>
+            <div class="mo-row" style="gap:8px">
+              <button id="btn-play-final" class="mo-btn mo-btn-soft" type="button" style="flex:1" hidden>播放最终成片</button>
+              <a id="btn-download-final" class="mo-btn mo-btn-primary" href="#" style="flex:1" hidden>下载成片 MP4</a>
+            </div>
+            <div style="margin-top:10px;font-size:12px;color:#71717a;line-height:1.55">
+              成片将自动使用当前 <b>Qwen3-TTS 克隆音色</b> 渲染口播，画面原声静音，并按口播真实时长自动对齐镜头与极简字幕。
+            </div>
+          </div>
+
+          <!-- Right Settings + Script + Storyboard -->
+          <div style="display:grid;gap:14px">
+            <!-- Settings Panel -->
+            <div class="mo-panel">
+              <div class="mo-row" style="margin-bottom:10px">
+                <strong style="font-size:14px">成片参数配置</strong>
+                <span class="mo-space"></span>
+                <button id="btn-save-cfg" class="mo-btn mo-btn-soft mo-btn-sm" type="button">保存参数</button>
+              </div>
+              <div class="mo-cfg-grid">
+                <label class="mo-field">任务标题
+                  <input id="wb-title" type="text" maxlength="60">
+                </label>
+                <label class="mo-field">剪辑节奏
+                  <select id="wb-pace">
+                    <option value="t12_fast">T12 快切（1.2~2.2s）</option>
+                    <option value="relaxed">舒缓展示（2.2~3.5s）</option>
+                  </select>
+                </label>
+                <label class="mo-field">背景音乐（BGM）
+                  <select id="wb-bgm"></select>
+                </label>
+                <label class="mo-field">字幕字体
+                  <select id="wb-sub-font">
+                    <option value="yahei">思源黑体 / 微软雅黑（同视频创作推荐）</option>
+                    <option value="heiti">现代黑体</option>
+                    <option value="songti">优雅宋体</option>
+                    <option value="kaiti">楷体</option>
+                    <option value="fangsong">仿宋</option>
+                  </select>
+                </label>
+                <label class="mo-field">字幕字号
+                  <select id="wb-sub-size">
+                    <option value="60">60 · 精致偏小</option>
+                    <option value="74">74 · 视频创作/博主讲解同款（推荐）</option>
+                    <option value="82">82 · 醒目大字</option>
+                    <option value="92">92 · 超大字幕</option>
+                  </select>
+                </label>
+                <label class="mo-field">字幕颜色
+                  <input id="wb-sub-color" type="color" value="#FFFFFF" style="padding:2px 4px">
+                </label>
+              </div>
+            </div>
+
+            <!-- Script Panel -->
+            <div class="mo-panel">
+              <div class="mo-row" style="margin-bottom:8px">
+                <strong style="font-size:14px">口播文案（对接文案工厂）</strong>
+                <span id="wb-script-meta" style="font-size:12px;color:#64748b"></span>
+                <span class="mo-space"></span>
+                <select id="wb-script-pick" style="height:30px;font-size:12px;border:1px solid #d6d3cd;border-radius:7px;padding:0 8px;max-width:260px">
+                  <option value="">从文案工厂切换文案…</option>
+                </select>
+                <button id="btn-save-script" class="mo-btn mo-btn-soft mo-btn-sm" type="button">保存文案</button>
+              </div>
+              <label class="mo-field">
+                <textarea id="wb-script" rows="5" placeholder="输入或从文案工厂选择口播文案…"></textarea>
+              </label>
+            </div>
+
+            <!-- Storyboard Panel -->
+            <div class="mo-panel">
+              <div class="mo-row">
+                <div>
+                  <strong style="font-size:14px">镜头编排（对标 T12Label 混剪结构）</strong>
+                  <div id="wb-shots-meta" style="font-size:12px;color:#64748b;margin-top:2px"></div>
+                </div>
+                <span class="mo-space"></span>
+                <button id="btn-reroll-2" class="mo-btn mo-btn-soft mo-btn-sm" type="button">↻ 换一批随机组合</button>
+              </div>
+              <div class="mo-shots-grid" id="wb-shots"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- New Task Dialog -->
+<dialog class="mo-dlg" id="dlg-new">
+  <div class="mo-row" style="margin-bottom:10px">
+    <strong style="font-size:16px">新建模特穿搭任务</strong>
+    <span class="mo-space"></span>
+    <button class="mo-btn mo-btn-soft mo-btn-sm" type="button" onclick="document.getElementById('dlg-new').close()">关闭</button>
+  </div>
+  <div style="display:grid;gap:12px">
+    <div class="mo-cfg-grid">
+      <label class="mo-field">选择门店
+        <select id="new-store"></select>
+      </label>
+      <label class="mo-field">模特上身日期
+        <select id="new-date"></select>
+      </label>
+      <label class="mo-field">剪辑节奏
+        <select id="new-pace">
+          <option value="t12_fast">T12 快切（1.2~2.2s · 推荐）</option>
+          <option value="relaxed">舒缓展示（2.2~3.5s）</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="new-avail" class="mo-avail-box">正在读取门店素材情况…</div>
+
+    <label class="mo-field">从「文案工厂」直接选用文案
+      <select id="new-script-select"><option value="">加载文案工厂定稿中…</option></select>
+    </label>
+
+    <label class="mo-field">
+      <div class="mo-row" style="justify-content:space-between">
+        <span>口播文案内容（可自由编辑微调，也可直接粘贴）</span>
+        <span id="new-script-info" style="font-size:11.5px;color:#64748b;font-weight:400"></span>
+      </div>
+      <textarea id="new-script" rows="6" placeholder="请从上方选择一条文案工厂的文案，或直接在此输入口播文案…"></textarea>
+    </label>
+
+    <div class="mo-cfg-grid">
+      <label class="mo-field">任务标题（留空自动生成）
+        <input id="new-title" type="text" placeholder="例如：高新店 · 12.16 模特穿搭">
+      </label>
+      <label class="mo-field">背景音乐（BGM）
+        <select id="new-bgm"></select>
+      </label>
+    </div>
+
+    <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input id="new-cover-en" type="checkbox" checked style="width:16px;height:16px;accent-color:#18181b">
+      开启首帧拉幕封面（0.45s 质感封面停留 + 丝滑上拉过渡；取消勾选则直接首镜切入）
+    </label>
+
+    <div class="mo-row" style="justify-content:flex-end;margin-top:4px">
+      <button class="mo-btn mo-btn-soft" type="button" onclick="document.getElementById('dlg-new').close()">取消</button>
+      <button id="new-submit" class="mo-btn mo-btn-primary" type="button">生成随机整合方案</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Cover Studio Dialog -->
+<dialog class="mo-dlg" id="dlg-cover" style="width:min(780px,95vw)">
+  <div class="mo-row" style="margin-bottom:6px">
+    <strong style="font-size:16px">首帧封面设置（Cover Studio）</strong>
+    <span class="mo-space"></span>
+    <button class="mo-btn mo-btn-soft mo-btn-sm" type="button" onclick="document.getElementById('dlg-cover').close()">关闭</button>
+  </div>
+  <div class="mo-cov-grid">
+    <div>
+      <div class="mo-cov-preview"><img id="cov-img" alt="封面预览"></div>
+      <div style="font-size:11.5px;color:#71717a;margin-top:6px;text-align:center">成片首帧将展示此封面并丝滑上拉进入正片</div>
+    </div>
+    <div style="display:grid;gap:10px;align-content:start">
+      <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer">
+        <input id="cov-enabled" type="checkbox" style="width:16px;height:16px;accent-color:#18181b">
+        导出成片时加入首帧拉幕封面
+      </label>
+      <div>
+        <div style="font-size:12px;color:#475569;margin-bottom:4px">一键套用高级封面文案</div>
+        <div class="mo-preset-list" id="cov-presets"></div>
+      </div>
+      <div class="mo-cfg-grid">
+        <label class="mo-field">封面模板
+          <select id="cov-tpl">
+            <option value="magazine">极简杂志风（推荐）</option>
+            <option value="douyin">质感爆款标题风</option>
+            <option value="collage">双套拼接画报风</option>
+          </select>
+        </label>
+        <label class="mo-field">角标文字
+          <input id="cov-badge" type="text" maxlength="26">
+        </label>
+      </div>
+      <label class="mo-field">封面主标题
+        <input id="cov-title" type="text" maxlength="28">
+      </label>
+      <label class="mo-field">封面副标题
+        <input id="cov-subtitle" type="text" maxlength="42">
+      </label>
+      <div class="mo-cfg-grid">
+        <label class="mo-field">主封面底图镜头
+          <select id="cov-shot1"></select>
+        </label>
+        <label class="mo-field" id="cov-shot2-wrap">拼接副图镜头
+          <select id="cov-shot2"></select>
+        </label>
+      </div>
+      <div class="mo-row" style="justify-content:flex-end;margin-top:6px">
+        <button id="cov-save" class="mo-btn mo-btn-primary" type="button">保存并刷新封面预览</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Replace Shot Picker Dialog -->
+<dialog class="mo-dlg" id="dlg-picker" style="width:min(820px,95vw)">
+  <div class="mo-row" style="margin-bottom:8px">
+    <strong id="pk-title" style="font-size:15.5px">替换镜头素材</strong>
+    <span class="mo-space"></span>
+    <select id="pk-cat" style="height:32px;font-size:12.5px;border:1px solid #d6d3cd;border-radius:7px;padding:0 8px">
+      <option value="">本店全部可用分类</option>
+      <option value="model_tryon">仅看模特上身</option>
+      <option value="store_daily">仅看店内日常</option>
+      <option value="customer_browse">仅看顾客逛店</option>
+    </select>
+    <button class="mo-btn mo-btn-soft mo-btn-sm" type="button" onclick="document.getElementById('dlg-picker').close()">关闭</button>
+  </div>
+  <div class="mo-picker-grid" id="pk-grid"></div>
+</dialog>
+
+<script src="/ui-common.js?v=bal20261217"></script>
+<script>
+UI.setNav('/model-outfits', '模特穿搭');
+
+const API = '/api/model-outfits';
+const $ = id => document.getElementById(id);
+const state = {
+  catalog: null,
+  scripts: [],
+  bgms: [],
+  projects: [],
+  current: null,
+  pollTimer: null,
+  replaceIdx: -1,
+};
+
+function fmtDur(ms){
+  const s = Math.max(0, (ms||0)/1000);
+  return `${s.toFixed(1)}s`;
+}
+
+function estScriptSec(txt){
+  const clean = (txt||'').replace(/[\s\p{P}\p{S}]+/gu,'');
+  return clean.length ? Math.max(8, Math.round(clean.length / 4.35 + 2)) : 0;
+}
+
+function catPillClass(cat){
+  return cat === 'model_tryon' ? 'model' : (cat === 'store_daily' ? 'daily' : 'browse');
+}
+
+async function initData(){
+  const [cat, sc, bgm] = await Promise.all([
+    UI.request(`${API}/catalog`),
+    UI.request(`${API}/scripts`),
+    UI.request(`${API}/bgm-tracks`),
+  ]);
+  state.catalog = cat;
+  state.scripts = sc.items || [];
+  state.bgms = bgm.items || [];
+
+  // Populate BGM selects
+  const bgmOpts = '<option value="">无背景音乐（纯人声口播）</option>' +
+    state.bgms.map(b => `<option value="${b.file}">${b.label}</option>`).join('');
+  $('new-bgm').innerHTML = bgmOpts;
+  $('wb-bgm').innerHTML = bgmOpts;
+  const defBgm = state.bgms.find(b => b.default);
+  if (defBgm) $('new-bgm').value = defBgm.file;
+
+  // Populate Script selects
+  const scOpts = '<option value="">— 选择一条文案工厂定稿文案 —</option>' +
+    state.scripts.map(s => `<option value="${s.version_id}">${s.finalized ? '[已定稿] ' : '[草稿] '}${s.title.slice(0,38)}（${s.char_count}字 · 约${s.estimated_seconds}s）</option>`).join('');
+  $('new-script-select').innerHTML = scOpts;
+  $('wb-script-pick').innerHTML = '<option value="">从文案工厂切换文案…</option>' +
+    state.scripts.map(s => `<option value="${s.version_id}">${s.title.slice(0,32)}（${s.char_count}字）</option>`).join('');
+
+  // Populate store select (prefer ready stores first)
+  const stores = [...(cat.stores || [])].sort((a,b) => (b.ready?1:0) - (a.ready?1:0));
+  $('new-store').innerHTML = stores.map(s =>
+    `<option value="${s.store}">${s.store}${s.ready ? '（素材齐全）' : `（缺${s.missing.join('/')}）`}</option>`
+  ).join('');
+  syncNewDateOptions();
+}
+
+function syncNewDateOptions(){
+  const st = $('new-store').value;
+  const info = (state.catalog?.stores || []).find(s => s.store === st);
+  const dates = info?.dates || [];
+  $('new-date').innerHTML = dates.length
+    ? dates.map(d => `<option value="${d}">${d}（模特上身 ${info.date_counts[d] || 0} 条）</option>`).join('')
+    : '<option value="">暂无模特上身日期</option>';
+  updateNewAvailability();
+}
+
+function updateNewAvailability(){
+  const st = $('new-store').value;
+  const dt = $('new-date').value;
+  const info = (state.catalog?.stores || []).find(s => s.store === st);
+  const box = $('new-avail');
+  if (!info){ box.textContent = '暂无该门店素材信息'; return; }
+  const mCnt = dt ? (info.date_counts[dt] || 0) : 0;
+  const dCnt = info.usable_store_daily || 0;
+  const bCnt = info.usable_customer_browse || 0;
+  const missing = [];
+  if (!mCnt) missing.push('模特上身');
+  if (!dCnt) missing.push('店内日常');
+  if (!bCnt) missing.push('顾客逛店');
+  box.className = 'mo-avail-box' + (missing.length ? ' warn' : '');
+  box.innerHTML = `
+    <span><b>${st}</b> 素材池：</span>
+    <span class="mo-pill model">模特上身(${dt || '-'}) ${mCnt} 条</span>
+    <span class="mo-pill daily">店内日常 ${dCnt} 条</span>
+    <span class="mo-pill browse">顾客逛店 ${bCnt} 条</span>
+    ${missing.length ? `<span style="margin-left:auto">提示：缺少 ${missing.join('、')}，将自动使用现有分类补齐</span>` : '<span style="margin-left:auto;color:#157347;font-weight:500">✓ 三类齐全，最佳混剪效果</span>'}
+  `;
+}
+
+$('new-store').onchange = syncNewDateOptions;
+$('new-date').onchange = updateNewAvailability;
+$('new-script-select').onchange = () => {
+  const vid = $('new-script-select').value;
+  const found = state.scripts.find(s => s.version_id === vid);
+  if (found){
+    $('new-script').value = found.content;
+    updateNewScriptInfo();
+  }
+};
+$('new-script').oninput = updateNewScriptInfo;
+function updateNewScriptInfo(){
+  const t = $('new-script').value.trim();
+  const c = t.replace(/[\s\p{P}\p{S}]+/gu,'').length;
+  $('new-script-info').textContent = c ? `${c} 字 · 预估自然口播约 ${estScriptSec(t)}s` : '';
+}
+
+function openNewTaskModal(presetSession='', presetVersion=''){
+  syncNewDateOptions();
+  if (presetVersion || presetSession){
+    const hit = state.scripts.find(s => (presetVersion && s.version_id === presetVersion) || (presetSession && s.session_id === presetSession));
+    if (hit){
+      $('new-script-select').value = hit.version_id;
+      $('new-script').value = hit.content;
+    }
+  } else if (!$('new-script').value.trim() && state.scripts.length){
+    $('new-script-select').value = state.scripts[0].version_id;
+    $('new-script').value = state.scripts[0].content;
+  }
+  updateNewScriptInfo();
+  $('dlg-new').showModal();
+}
+
+$('btn-new-task').onclick = () => openNewTaskModal();
+
+$('new-submit').onclick = async () => {
+  const store = $('new-store').value;
+  const shoot_date = $('new-date').value;
+  const pace = $('new-pace').value;
+  const script_text = $('new-script').value.trim();
+  if (!script_text){ UI.toast('请先选择或输入口播文案', true); return; }
+  const selVid = $('new-script-select').value;
+  const sc = state.scripts.find(s => s.version_id === selVid);
+  const btn = $('new-submit');
+  btn.disabled = true; btn.textContent = '正在生成整合方案…';
+  try {
+    const proj = await UI.request(`${API}/projects`, {
+      method: 'POST',
+      body: {
+        store,
+        shoot_date,
+        pace,
+        title: $('new-title').value.trim(),
+        script_text,
+        source_session_id: sc ? sc.session_id : '',
+        source_version_id: sc ? sc.version_id : '',
+        bgm_file: $('new-bgm').value,
+        cover_enabled: $('new-cover-en').checked,
+      },
+    });
+    $('dlg-new').close();
+    $('new-title').value = '';
+    UI.toast(`已生成 ${proj.shot_count} 段 T12 节奏随机镜头组合`);
+    openWorkbench(proj.id);
+  } catch (e){
+    UI.toast(e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '生成随机整合方案';
+  }
+};
+
+// ===== LIST VIEW =====
+async function loadProjectList(){
+  const data = await UI.request(`${API}/projects`);
+  state.projects = data.items || [];
+  $('list-count').textContent = `共 ${state.projects.length} 个任务`;
+  $('list-empty').hidden = state.projects.length > 0;
+  $('list-table').hidden = state.projects.length === 0;
+  const tbody = $('list-tbody');
+  tbody.innerHTML = '';
+  for (const p of state.projects){
+    const tr = document.createElement('tr');
+    const stPill = p.export_status === 'done' && p.export_ready
+      ? '<span class="mo-pill done">已生成成片</span>'
+      : p.export_status === 'running'
+        ? `<span class="mo-pill running">渲染中 ${p.export_progress}%</span>`
+        : p.export_status === 'failed'
+          ? '<span class="mo-pill failed">渲染失败</span>'
+          : '<span class="mo-pill idle">未渲染</span>';
+    const cc = p.category_counts || {};
+    const durMs = p.actual_duration_ms || p.total_duration_ms || p.estimated_duration_ms;
+    const thumbSrc = (p.shots && p.shots[0]) ? p.shots[0].cover_url : '';
+    tr.innerHTML = `
+      <td>
+        <div class="mo-proj-cell">
+          ${thumbSrc ? `<img class="mo-proj-thumb" src="${thumbSrc}" alt="">` : '<div class="mo-proj-thumb"></div>'}
+          <div>
+            <div class="mo-proj-title">${p.title}</div>
+            <div class="mo-proj-sub">${p.store}${p.shoot_date ? ' · ' + p.shoot_date : ''} · ${p.created_at.slice(0,16).replace('T',' ')}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+          <span class="mo-pill idle">${p.pace === 'relaxed' ? '舒缓展示' : 'T12 快切'}</span>
+          <span class="mo-pill model">上身 ${cc.model_tryon || 0}</span>
+          <span class="mo-pill daily">日常 ${cc.store_daily || 0}</span>
+          <span class="mo-pill browse">逛店 ${cc.customer_browse || 0}</span>
+        </div>
+      </td>
+      <td style="font-variant-numeric:tabular-nums"><b>${fmtDur(durMs)}</b><div style="font-size:11.5px;color:#71717a">${p.shot_count} 段镜头</div></td>
+      <td style="font-size:12px;color:#52525b">Qwen3-TTS 克隆<div style="color:#71717a">${p.bgm_label}</div></td>
+      <td>${stPill}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <div style="display:inline-flex;gap:6px">
+          <button class="mo-btn mo-btn-soft mo-btn-sm act-open" type="button">打开工作台</button>
+          ${p.export_ready ? `<a class="mo-btn mo-btn-primary mo-btn-sm" href="${p.download_url}">下载成片</a>` : ''}
+          <button class="mo-btn mo-btn-danger mo-btn-sm act-del" type="button">删除</button>
+        </div>
+      </td>`;
+    tr.querySelector('.act-open').onclick = () => openWorkbench(p.id);
+    tr.querySelector('.act-del').onclick = async () => {
+      if (!confirm(`确定删除任务「${p.title}」吗？`)) return;
+      try {
+        await UI.request(`${API}/projects/${p.id}/delete`, {method:'POST', body:{}});
+        UI.toast('已删除任务');
+        await loadProjectList();
+      } catch (e){ UI.toast(e.message, true); }
+    };
+    tbody.append(tr);
+  }
+}
+
+$('btn-refresh-list').onclick = () => loadProjectList().catch(e => UI.toast(e.message, true));
+
+function showListView(){
+  stopPolling();
+  state.current = null;
+  $('view-workbench').hidden = true;
+  $('view-list').hidden = false;
+  history.replaceState(null, '', '/model-outfits');
+  loadProjectList().catch(e => UI.toast(e.message, true));
+}
+
+$('btn-back-list').onclick = showListView;
+
+// ===== WORKBENCH VIEW =====
+function stopPolling(){
+  if (state.pollTimer){ clearTimeout(state.pollTimer); state.pollTimer = null; }
+}
+
+async function openWorkbench(pid){
+  stopPolling();
+  $('view-list').hidden = true;
+  $('view-workbench').hidden = false;
+  history.replaceState(null, '', `/model-outfits?id=${encodeURIComponent(pid)}`);
+  const proj = await UI.request(`${API}/projects/${pid}`);
+  renderWorkbench(proj);
+}
+
+function showFinalVideo(proj){
+  $('wb-cover-img').hidden = true;
+  const v = $('wb-video');
+  v.hidden = false;
+  const want = `${proj.export_video_url}?t=${encodeURIComponent(proj.updated_at)}`;
+  if (v.dataset.src !== want){
+    v.dataset.src = want;
+    v.src = want;
+  }
+  $('wb-player-tag').textContent = `最终成片 · ${fmtDur(proj.actual_duration_ms || proj.total_duration_ms)}`;
+}
+
+function showCoverPreview(proj){
+  const v = $('wb-video');
+  v.pause(); v.hidden = true;
+  const img = $('wb-cover-img');
+  img.hidden = false;
+  img.src = `${proj.cover_url}?t=${Date.now()}`;
+  const covOn = (proj.cover_config?.enabled !== false);
+  $('wb-player-tag').textContent = covOn ? '首帧封面预览' : '首帧封面已关闭（直接首镜切入）';
+}
+
+function renderWorkbench(proj){
+  state.current = proj;
+  $('wb-heading').textContent = proj.title;
+  $('wb-sub').textContent = `${proj.store}${proj.shoot_date ? ' · ' + proj.shoot_date : ''} · ${proj.pace_label} · 共 ${proj.shot_count} 段镜头（总长约 ${fmtDur(proj.actual_duration_ms || proj.total_duration_ms)}）`;
+
+  $('wb-title').value = proj.title;
+  $('wb-pace').value = proj.pace || 't12_fast';
+  $('wb-bgm').value = proj.bgm_file || '';
+  const sub = proj.subtitle_style || {};
+  $('wb-sub-font').value = sub.font || 'yahei';
+  $('wb-sub-size').value = String(sub.size || 74);
+  $('wb-sub-color').value = sub.color || '#FFFFFF';
+
+  $('wb-script').value = proj.script_text || '';
+  const scChars = (proj.script_text || '').replace(/[\s\p{P}\p{S}]+/gu,'').length;
+  $('wb-script-meta').textContent = `${scChars} 字 · 预估口播约 ${estScriptSec(proj.script_text)}s`;
+
+  // Export status
+  const isRun = proj.export_status === 'running';
+  $('btn-export').disabled = isRun;
+  $('btn-export').textContent = isRun ? `渲染中 ${proj.export_progress}%…` : (proj.export_ready ? '重新渲染成片' : '渲染成片（TTS 配音）');
+  $('wb-exp-stage').textContent = proj.export_stage || (proj.export_ready ? '成片已就绪，可直接播放或下载' : '点击右上角「渲染成片」合成 Qwen3-TTS 配音与画面');
+  $('wb-exp-pct').textContent = isRun ? `${proj.export_progress}%` : (proj.export_ready ? '100%' : '');
+  $('wb-exp-bar').style.width = `${isRun ? proj.export_progress : (proj.export_ready ? 100 : 0)}%`;
+  $('wb-exp-err').hidden = !proj.export_error;
+  $('wb-exp-err').textContent = proj.export_error || '';
+
+  $('btn-play-final').hidden = !proj.export_ready;
+  $('btn-download-final').hidden = !proj.export_ready;
+  if (proj.export_ready) $('btn-download-final').href = proj.download_url;
+
+  if (proj.export_ready && !isRun){
+    showFinalVideo(proj);
+  } else {
+    showCoverPreview(proj);
+  }
+
+  // Storyboard
+  const cc = proj.category_counts || {};
+  $('wb-shots-meta').textContent = `模特上身 ${cc.model_tryon || 0} 段 · 店内日常 ${cc.store_daily || 0} 段 · 顾客逛店 ${cc.customer_browse || 0} 段 · 画面合计 ${fmtDur(proj.total_duration_ms)}`;
+  const grid = $('wb-shots');
+  grid.innerHTML = '';
+  (proj.shots || []).forEach((s, idx) => {
+    const el = document.createElement('div');
+    el.className = 'mo-shot';
+    el.innerHTML = `
+      <div class="mo-shot-thumb" title="点击预览此镜头片段">
+        <img src="${s.cover_url}" loading="lazy" alt="">
+        <span class="mo-shot-idx">${String(idx+1).padStart(2,'0')}</span>
+        <span class="mo-shot-dur">${fmtDur(s.duration_ms)}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+        <span class="mo-pill ${catPillClass(s.category)}" style="font-size:10.5px;padding:1px 6px">${s.category_label}</span>
+        <span style="font-size:10.5px;color:#71717a">${(s.start_ms/1000).toFixed(1)}-${(s.end_ms/1000).toFixed(1)}s</span>
+      </div>
+      <div class="mo-shot-name" title="${s.filename}">${s.filename}</div>
+      <div class="mo-shot-acts">
+        <button type="button" class="act-swap">替换</button>
+        <button type="button" class="act-left" ${idx===0?'disabled':''} title="前移">←</button>
+        <button type="button" class="act-right" ${idx===proj.shots.length-1?'disabled':''} title="后移">→</button>
+        <button type="button" class="del act-rm" title="删除镜头">×</button>
+      </div>`;
+    el.querySelector('.mo-shot-thumb').onclick = () => {
+      $('wb-cover-img').hidden = true;
+      const v = $('wb-video');
+      v.hidden = false;
+      v.dataset.src = s.preview_url;
+      v.src = s.preview_url;
+      v.onloadedmetadata = () => { v.currentTime = (s.start_ms || 0) / 1000; v.play().catch(()=>{}); };
+      $('wb-player-tag').textContent = `镜头 ${String(idx+1).padStart(2,'0')} · ${s.category_label} · ${fmtDur(s.duration_ms)}`;
+    };
+    el.querySelector('.act-swap').onclick = () => openReplacePicker(idx);
+    el.querySelector('.act-left').onclick = () => moveShot(idx, idx - 1);
+    el.querySelector('.act-right').onclick = () => moveShot(idx, idx + 1);
+    el.querySelector('.act-rm').onclick = () => removeShot(idx);
+    grid.append(el);
+  });
+
+  if (isRun){
+    state.pollTimer = setTimeout(async () => {
+      if (!state.current || state.current.id !== proj.id) return;
+      try {
+        const fresh = await UI.request(`${API}/projects/${proj.id}`);
+        renderWorkbench(fresh);
+        if (fresh.export_status === 'done') UI.toast('成片渲染完成！');
+        else if (fresh.export_status === 'failed') UI.toast('渲染失败：' + fresh.export_error, true);
+      } catch {}
+    }, 1500);
+  }
+}
+
+$('btn-play-final').onclick = () => { if (state.current?.export_ready) showFinalVideo(state.current); };
+
+async function saveConfig(){
+  if (!state.current) return;
+  try {
+    const fresh = await UI.request(`${API}/projects/${state.current.id}/update`, {
+      method: 'POST',
+      body: {
+        title: $('wb-title').value.trim(),
+        pace: $('wb-pace').value,
+        bgm_file: $('wb-bgm').value,
+        subtitle_style: {
+          font: $('wb-sub-font').value,
+          size: Number($('wb-sub-size').value),
+          color: $('wb-sub-color').value,
+        },
+      },
+    });
+    renderWorkbench(fresh);
+    UI.toast('已保存成片参数');
+  } catch (e){ UI.toast(e.message, true); }
+}
+$('btn-save-cfg').onclick = saveConfig;
+
+$('wb-script-pick').onchange = () => {
+  const vid = $('wb-script-pick').value;
+  const hit = state.scripts.find(s => s.version_id === vid);
+  if (hit){
+    $('wb-script').value = hit.content;
+    const c = hit.content.replace(/[\s\p{P}\p{S}]+/gu,'').length;
+    $('wb-script-meta').textContent = `${c} 字 · 预估口播约 ${estScriptSec(hit.content)}s（未保存）`;
+  }
+};
+
+$('btn-save-script').onclick = async () => {
+  if (!state.current) return;
+  const txt = $('wb-script').value.trim();
+  if (!txt){ UI.toast('文案不能为空', true); return; }
+  try {
+    const fresh = await UI.request(`${API}/projects/${state.current.id}/update`, {
+      method: 'POST',
+      body: { script_text: txt },
+    });
+    renderWorkbench(fresh);
+    UI.toast('口播文案已保存');
+  } catch (e){ UI.toast(e.message, true); }
+};
+
+async function doReroll(){
+  if (!state.current) return;
+  try {
+    const fresh = await UI.request(`${API}/projects/${state.current.id}/reroll`, {
+      method: 'POST',
+      body: { pace: $('wb-pace').value },
+    });
+    renderWorkbench(fresh);
+    UI.toast(`已重新随机组合 ${fresh.shot_count} 段镜头`);
+  } catch (e){ UI.toast(e.message, true); }
+}
+$('btn-reroll').onclick = doReroll;
+$('btn-reroll-2').onclick = doReroll;
+
+async function moveShot(fromIdx, toIdx){
+  if (!state.current) return;
+  const shots = [...state.current.shots];
+  if (toIdx < 0 || toIdx >= shots.length) return;
+  const [item] = shots.splice(fromIdx, 1);
+  shots.splice(toIdx, 0, item);
+  const fresh = await UI.request(`${API}/projects/${state.current.id}/update`, {method:'POST', body:{shots}});
+  renderWorkbench(fresh);
+}
+
+async function removeShot(idx){
+  if (!state.current) return;
+  if (state.current.shots.length <= 2){ UI.toast('至少保留 2 段镜头', true); return; }
+  const shots = state.current.shots.filter((_, i) => i !== idx);
+  const fresh = await UI.request(`${API}/projects/${state.current.id}/update`, {method:'POST', body:{shots}});
+  renderWorkbench(fresh);
+}
+
+$('btn-export').onclick = async () => {
+  if (!state.current) return;
+  try {
+    // Save latest edits first
+    await UI.request(`${API}/projects/${state.current.id}/update`, {
+      method: 'POST',
+      body: {
+        title: $('wb-title').value.trim() || state.current.title,
+        pace: $('wb-pace').value,
+        bgm_file: $('wb-bgm').value,
+        script_text: $('wb-script').value.trim() || state.current.script_text,
+        subtitle_style: {
+          font: $('wb-sub-font').value,
+          size: Number($('wb-sub-size').value),
+          color: $('wb-sub-color').value,
+        },
+      },
+    });
+    const fresh = await UI.request(`${API}/projects/${state.current.id}/export`, {method:'POST', body:{}});
+    renderWorkbench(fresh);
+    UI.toast('已启动 Qwen3-TTS 配音与成片渲染');
+  } catch (e){ UI.toast(e.message, true); }
+};
+
+// ===== COVER STUDIO =====
+async function openCoverModal(){
+  if (!state.current) return;
+  const meta = await UI.request(`${API}/projects/${state.current.id}/cover?meta=1`);
+  const cfg = meta.config || {};
+  $('cov-enabled').checked = cfg.enabled !== false;
+  $('cov-tpl').value = cfg.template || 'magazine';
+  $('cov-badge').value = cfg.badge || '';
+  $('cov-title').value = cfg.title || '';
+  $('cov-subtitle').value = cfg.subtitle || '';
+  $('cov-shot2-wrap').hidden = $('cov-tpl').value !== 'collage';
+
+  const shotOpts = (state.current.shots || []).map((s, i) =>
+    `<option value="${i}">镜头 ${String(i+1).padStart(2,'0')} · ${s.category_label} (${s.filename.slice(0,18)})</option>`
+  ).join('');
+  $('cov-shot1').innerHTML = shotOpts;
+  $('cov-shot2').innerHTML = shotOpts;
+  $('cov-shot1').value = String(cfg.shot_index || 0);
+  $('cov-shot2').value = String(cfg.shot_index_2 || 0);
+
+  const pWrap = $('cov-presets');
+  pWrap.innerHTML = '';
+  for (const pr of (meta.presets || [])){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mo-preset-btn';
+    b.textContent = pr.label;
+    b.onclick = () => {
+      $('cov-badge').value = pr.badge || '';
+      $('cov-title').value = pr.title || '';
+      $('cov-subtitle').value = pr.subtitle || '';
+    };
+    pWrap.append(b);
+  }
+  $('cov-img').src = `${API}/projects/${state.current.id}/cover?t=${Date.now()}`;
+  $('dlg-cover').showModal();
+}
+$('btn-open-cover').onclick = openCoverModal;
+$('cov-tpl').onchange = () => { $('cov-shot2-wrap').hidden = $('cov-tpl').value !== 'collage'; };
+$('cov-save').onclick = async () => {
+  if (!state.current) return;
+  try {
+    const res = await UI.request(`${API}/projects/${state.current.id}/cover`, {
+      method: 'POST',
+      body: {
+        enabled: $('cov-enabled').checked,
+        template: $('cov-tpl').value,
+        badge: $('cov-badge').value.trim(),
+        title: $('cov-title').value.trim(),
+        subtitle: $('cov-subtitle').value.trim(),
+        shot_index: Number($('cov-shot1').value),
+        shot_index_2: Number($('cov-shot2').value),
+      },
+    });
+    $('cov-img').src = res.cover_url;
+    const fresh = await UI.request(`${API}/projects/${state.current.id}`);
+    renderWorkbench(fresh);
+    UI.toast('封面设置已更新');
+  } catch (e){ UI.toast(e.message, true); }
+};
+
+// ===== REPLACE SHOT PICKER =====
+function openReplacePicker(idx){
+  state.replaceIdx = idx;
+  $('pk-title').textContent = `替换第 ${String(idx+1).padStart(2,'0')} 段镜头素材`;
+  renderPickerGrid();
+  $('dlg-picker').showModal();
+}
+$('pk-cat').onchange = renderPickerGrid;
+function renderPickerGrid(){
+  if (!state.current || !state.catalog) return;
+  const catFilter = $('pk-cat').value;
+  const st = state.current.store;
+  const dt = state.current.shoot_date;
+  const items = (state.catalog.items || []).filter(it => {
+    if (it.store !== st || it.too_short || it.is_duplicate) return false;
+    if (it.category === 'model_tryon' && dt && it.shoot_date !== dt) return false;
+    if (catFilter && it.category !== catFilter) return false;
+    return true;
+  });
+  const grid = $('pk-grid');
+  grid.innerHTML = '';
+  for (const it of items){
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mo-pick-card';
+    btn.innerHTML = `
+      <img src="${it.cover_url}" loading="lazy" alt="">
+      <span class="mo-pill ${catPillClass(it.category)}" style="font-size:10px;padding:1px 6px;justify-self:start">${it.category_label}</span>
+      <span style="font-size:11px;color:#3f3f46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.filename}</span>`;
+    btn.onclick = async () => {
+      try {
+        const fresh = await UI.request(`${API}/projects/${state.current.id}/replace-shot`, {
+          method: 'POST',
+          body: { index: state.replaceIdx, asset_id: it.id },
+        });
+        $('dlg-picker').close();
+        renderWorkbench(fresh);
+        UI.toast(`已替换第 ${String(state.replaceIdx+1).padStart(2,'0')} 段镜头`);
+      } catch (e){ UI.toast(e.message, true); }
+    };
+    grid.append(btn);
+  }
+}
+
+// ===== BOOT =====
+(async () => {
+  try {
+    await initData();
+    const params = new URLSearchParams(location.search);
+    const pid = params.get('id');
+    if (pid){
+      await openWorkbench(pid);
+    } else {
+      await loadProjectList();
+      if (params.get('new') === '1'){
+        openNewTaskModal(params.get('session') || '', params.get('version') || '');
+      }
+    }
+  } catch (e){
+    UI.toast(e.message, true);
+  }
+})();
+</script>
+</body>
+</html>

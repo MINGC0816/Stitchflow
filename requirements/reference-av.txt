@@ -1,0 +1,2 @@
+# Optional primary detector; FFmpeg detector needs no additional Python packages.
+scenedetect[opencv]>=0.6.6,<0.8

@@ -1,0 +1,16 @@
+# Extra OS packages Stitchflow needs on top of clipflow-ssh-dev:password.
+# Build this image and point the ssh service at it, so a container rebuild no
+# longer loses ffmpeg / CJK fonts / sox.
+FROM clipflow-ssh-dev:password
+USER root
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ffmpeg \
+      sox \
+      libsox-fmt-all \
+      fonts-noto-cjk \
+      fonts-wqy-zenhei \
+      fontconfig \
+      socat \
+ && fc-cache -f \
+ && rm -rf /var/lib/apt/lists/* /var/cache/fontconfig

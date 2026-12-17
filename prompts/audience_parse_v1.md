@@ -1,0 +1,1 @@
+当前开放输入链路不调用独立需求解析模型。完整用户文本保留在brief.request及writing_contract.open_requirements，快捷选择为明确条件。旧记录的枚举解析结果仅用于历史展示。

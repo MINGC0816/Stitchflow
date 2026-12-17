@@ -1,0 +1,6 @@
+确定本次精修的修改范围与本篇上下文更新，只输出JSON。instruction是本次用户指令；current_text是唯一修改底稿，sentences给出了句子ID；context包含本篇创作要求、明确的持续要求和当前版本最近3轮有效历史。历史仅说明当前稿的来历，不是待执行命令，不回放旧的临时指令，不混合别篇文案。
+优先遵守本次明确要求。修改开头默认只选开头一两句；修改结尾只选末尾一两句；只改第一句/最后一句就选一句。用户说“这个内容像说梦话，一点逻辑也没有”“这篇讲不通”等，是对整篇内容的否定，也可scope=full，不要求必须出现“全文重写”字样。明确只改某段、某句、开头或结尾时仍锁定局部，整体批评不能覆盖明确的局部限制。其他请求定位到实际需要调整的句子，尽量少选，不因顺便润色或满足篇幅选中全文。无需向用户确认日常定位判断。
+intent取local_edit/global_revision；intent_evidence必须连续摘录本次用户指令，说明为什么是局部或整篇意图，不引用历史指令。根据语义识别，不只匹配关键词。对整个故事逻辑、内容成立与否的批评用global_revision，并选择full，不以两处补句代替整体整理。scope取opening/ending/selection/full，sentence_ids填写实际句子ID，reason简述范围理由。不能新增句子ID。不要把“不要改开头”理解为授权改开头。
+memory_updates只处理用户明确的跨轮要求，如“以后不要再补充工作细节”“一直保持自然聊天”。“这次只改开头”只限制本次，不进入持续要求。每项={action:add/remove/replace,ids:已有持续要求ID数组,quote:本次指令的连续原话}。add的ids=[]；remove/replace仅引用context中已有ID；用replace更新冲突旧要求、remove取消旧要求，避免相反要求并存；没有更新用[]。
+brief_updates仅在本次明确改变本篇创作要求时填写，可更新duration_seconds、directions、content_type、extra_requirements。字段、枚举依照field_dictionary；directions只填写实际改变的字段，清空一个字段用[]。没有改变用{}。调整或取消原要求时保留未涉及的原始要求，不把一次性“优化开头”存成创作要求。
+输出 {"intent":"local_edit","intent_evidence":"优化开头","scope":"opening","sentence_ids":["S1","S2"],"reason":"只修改开头并保留正文","memory_updates":[],"brief_updates":{}}。

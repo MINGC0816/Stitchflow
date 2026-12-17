@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<link href="/ui.css?v=bal20261217" rel="stylesheet"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>音画学习 · Stitchflow</title>
+<link href="/reference_av.css?v=studio4" rel="stylesheet"/>
+</head>
+<body class="reference-workbench">
+<div class="app-shell">
+<aside class="sidebar" id="app-sidebar"></aside>
+<main class="workspace">
+<header class="topbar"><div class="breadcrumbs" id="breadcrumbs">音画学习</div></header>
+<div class="content av-page">
+<header class="page-intro av-page-header">
+<div><h1>音画学习</h1><p class="desktop-page-help">参考视频 → 真实预处理 → 音画经验学习 → 更新参考索引</p></div>
+<div class="page-actions"><button id="av-task-records" type="button">任务进度</button><button id="av-refresh">刷新</button></div>
+</header>
+<div class="metrics" id="av-metrics" aria-label="全库学习统计"><div class="metric"><div class="metric-icon">▣</div><div><div class="metric-label">全部视频</div><div class="metric-value" id="av-metric-total">—</div></div></div><div class="metric"><div class="metric-icon">✓</div><div><div class="metric-label">学习完成</div><div class="metric-value" id="av-metric-done">—</div></div></div><div class="metric"><div class="metric-icon">↻</div><div><div class="metric-label">学习中</div><div class="metric-value" id="av-metric-active">—</div></div></div><div class="metric"><div class="metric-icon">◎</div><div><div class="metric-label">待学习 / 异常</div><div class="metric-value" id="av-metric-pending">—</div></div></div></div><section aria-label="参考视频库" class="card av-library">
+<div class="toolbar"><b class="workbench-list-title">参考视频列表</b><div class="spacer"></div><span class="selection-badge" id="av-selection">已选 0 条</span><button class="primary" id="av-batch-all" type="button">一键提交预处理与学习</button><button disabled="" id="av-batch">提交所选预处理</button><button id="av-preprocess-settings" type="button">预处理设置</button><button id="av-index-settings" type="button">视觉索引管理</button></div><div class="filters"><input aria-label="搜索参考视频" id="av-query" placeholder="搜索参考视频" type="search"/><select aria-label="音画学习状态" id="av-filter"><option value="">全部状态</option><option value="learning_pending">待学习</option><option value="learning_active">学习中</option><option value="learning_done">学习完成</option><option value="learning_failed">学习失败 / 中断</option><option value="pending">待预处理</option><option value="active">处理中</option><option value="done">预处理完成</option><option value="failed">失败 / 中断</option><option value="unavailable">文件缺失</option></select><button class="primary" id="av-search">查询</button><button id="av-reset" type="button">重置</button></div>
+<div class="table-wrap av-list-table"><table class="av-data"><thead><tr><th class="check-col"><input aria-label="选择本页可用视频（最多10条）" id="av-check-all" type="checkbox"/></th><th>视频</th><th>口播</th><th>预处理</th><th>音画学习</th><th class="action-col">操作</th></tr></thead><tbody id="av-rows"></tbody></table></div>
+<div class="pagination av-list-pagination" id="av-pagination"></div>
+</section>
+<section class="card av-detail" hidden="" id="av-detail">
+<button class="" id="av-back" type="button">← 返回参考视频列表</button><div class="av-detail-header"><div><h2 id="av-title">视频分析</h2><span class="av-status" id="av-status" role="status"></span></div><div class="av-detail-actions"><label><span class="sr-only">分析版本</span><select id="av-versions"></select></label><button disabled="" id="av-retry">重新预处理</button></div></div>
+<div class="av-warnings" id="av-warnings"></div>
+<div class="av-media-grid">
+<div class="av-player-card"><video controls="" id="av-player" playsinline="" preload="metadata"></video><div class="av-player-actions"><span id="av-time">0.000s</span><button disabled="" id="av-add-cut">在当前位置加切点</button></div></div>
+<section class="av-knowledge" id="av-learning-section">
+<div class="av-section-head"><h3>音画学习结果</h3><div class="av-inline-actions"><button class="primary" disabled="" id="av-learn">提交音画学习</button><select aria-label="学习记录" id="av-learn-versions"></select></div></div>
+<span class="av-muted" id="av-learn-status" role="status">尚未生成</span>
+<div id="av-learn-results"><p class="av-muted">选择已完成的分析版本。</p></div>
+</section>
+</div>
+<details class="av-source-tools"><summary>镜头与口播</summary>
+<div class="av-shot-card"><h3>镜头</h3><div class="av-shot-info" id="av-shot-info">选择一个分析版本</div><div class="av-frames" id="av-frame-list"></div></div>
+<div hidden="" id="av-result">
+<div class="av-section-head"><h3>时间轴</h3></div>
+<div class="av-timeline-scroll"><div class="av-timeline" id="av-timeline"></div></div>
+<details class="av-secondary"><summary>编辑镜头边界</summary><div class="av-cuts" id="av-cuts"></div><div class="av-player-actions"><button id="av-add-empty">添加边界</button><button id="av-reset-cuts">恢复当前版本</button><button class="primary" id="av-save-cuts">保存新版本</button></div></details>
+<details class="av-secondary"><summary>口播与来源图</summary><div id="av-transcript"></div><div class="av-sheets" id="av-sheets"></div></details>
+</div>
+</details>
+<section class="av-knowledge" hidden="" id="av-visual-panel">
+<div class="av-section-head"><h3>画面知识</h3><div class="av-inline-actions"><button class="primary" disabled="" id="av-visual-start">生成画面知识</button><select aria-label="视觉记录" id="av-visual-versions"></select></div></div>
+<span class="av-muted" id="av-visual-status" role="status">尚未生成</span>
+<div id="av-visual-results"><p class="av-muted">选择已完成的分析版本。</p></div>
+</section>
+</section>
+</div>
+</main>
+</div>
+<script src="/ui-common.js?v=bal20261217"></script><script src="/reference_av.js?v=library-stats1"></script>
+</body>
+</html>

@@ -1,0 +1,441 @@
+/* 款式素材库：阶段/日期/衣物筛选、素材卡片、款式配对核对。 */
+.ml-status:empty{margin:0;min-height:0}
+.ml-status{margin:0 0 14px;min-height:20px;font-size:13px;color:var(--muted)}
+.ml-status.error{color:#b8384b}
+.ml-grid-wrap{margin-top:4px}
+.ml-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.ml-card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.ml-thumb{position:relative;display:block;width:100%;padding:0;border:0;background:#F1F0EC;cursor:pointer;aspect-ratio:9/16;overflow:hidden}
+.ml-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ml-duration{position:absolute;right:6px;bottom:6px;padding:1px 6px;border-radius:5px;background:#101828b8;color:#fff;font-size:11px;font-variant-numeric:tabular-nums}
+.ml-card-body{padding:9px 10px;display:grid;gap:5px}
+.ml-card-body h3{margin:0;font-size:12.5px;font-weight:600;color:#27272A;overflow-wrap:anywhere}
+.ml-tags{display:flex;flex-wrap:wrap;gap:4px}
+.ml-tags span{padding:1px 7px;border-radius:999px;font-size:11px;background:#edf2fa;color:#526586}
+.ml-tags .ml-stage{background:#e6f0ff;color:#2B4C7E;font-weight:650}
+.ml-tags .ml-date{background:#F1F0EC;color:#6b7a90}
+.ml-tags .ml-garment{background:#eef7ee;color:#2d7a4f}
+.ml-note,.ml-hands{font-size:11px;color:#7b8aa1}
+.ml-empty{padding:30px 12px;text-align:center;color:var(--muted);border:1px dashed #dbe4f2;border-radius:11px;background:#FAF9F7}
+.ml-player video{border-radius:10px;background:#101828}
+.ml-player-info{margin-top:10px;font-size:12px;line-height:1.7;color:#52525B}
+.ml-pairs{display:grid;gap:8px}
+.ml-pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#FAF9F7}
+.ml-pair.warn{background:#fffaf0;border-color:#f0e2c4}
+.ml-pair-index{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#2B4C7E;color:#fff;font-size:11px}
+.ml-pair-name{font-size:12.5px;color:#27272A;font-variant-numeric:tabular-nums}
+.ml-pair-arrow{color:#9aabc9}
+.ml-pair-date{margin:10px 0 2px;font-size:12px;font-weight:700;color:#52525B}
+.ml-pair-lonely{padding:6px 10px;font-size:12px;color:#7b8aa1}
+.ml-pickfold{display:grid;gap:7px}
+.ml-pickfold-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#FAF9F7;text-align:left;font-weight:400;cursor:pointer;width:100%}
+.ml-pickfold-row:hover{border-color:#b8cff9;background:#f2f7ff}
+.ml-pickfold-tags{font-size:11px;color:#6b7a90}
+@media(max-width:760px){.ml-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.ml-pair{gap:6px}}
+
+button.ml-name-button{border:0;background:none;text-align:left;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:inherit;font-weight:inherit}
+button.ml-name-button:hover{text-decoration:underline;color:#2B4C7E}
+label.ml-pickfold-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;cursor:pointer}
+.ml-pickfold-row small{display:block;color:var(--muted)}
+label.ml-pickfold-row:has(input:checked){border-color:#2B4C7E;background:#EEF2F7}
+
+/* === Stitchflow Editorial Atelier Polish (material_library.css) === */
+.mat-card,
+.ml-card {
+  background: #FFFFFF;
+  border-color: #E6E4DF;
+  border-radius: 10px;
+}
+
+/* === Stitchflow Editorial Atelier Round 2 Precision Fixes === */
+.ml-thumb {
+  background: #141518 !important;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.ml-pair .ml-index,
+.ml-pair-index,
+.ml-order {
+  background: #18181B !important;
+  color: #FFFFFF !important;
+}
+.ml-pair .link-button {
+  margin-left: auto;
+  color: #18181B !important;
+}
+
+/* === Stitchflow Editorial Atelier Round 3 Final Polish === */
+.ml-tags .ml-stage {
+  background: #F1F0EC !important;
+  color: #27272A !important;
+  border: 1px solid #DFDDD7 !important;
+}
+
+/* === Stitchflow Material Understanding 2.0 === */
+.ml-tags .ml-u-confirmed {
+  background: #ECFDF3 !important;
+  color: #157347 !important;
+  border: 1px solid #CBEAD8 !important;
+  font-weight: 600;
+}
+.ml-tags .ml-u-done {
+  background: #EEF2F7 !important;
+  color: #2B4C7E !important;
+  border: 1px solid #DCE4F0 !important;
+  font-weight: 500;
+}
+.ml-tags .ml-u-pending {
+  background: #FEF9E7 !important;
+  color: #A16207 !important;
+  border: 1px solid #FDE68A !important;
+}
+.ml-hl-chip {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #F6F5F2;
+  border: 1px solid #E6E4DF;
+  color: #27272A;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ml-detail-host {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.ml-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52525B;
+  margin-bottom: 6px;
+}
+.ml-hl-list {
+  display: grid;
+  gap: 6px;
+}
+.ml-hl-btn {
+  width: 100%;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  white-space: normal !important;
+  height: auto !important;
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  background: #FAF9F7 !important;
+}
+.ml-hl-btn:hover {
+  background: #F1F0EC !important;
+}
+.ml-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 12px;
+}
+.ml-pick-row button {
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+.ml-edit-form {
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid #E6E4DF;
+}
+
+/* === Material Library Delete & Multi-Select (matching 生产素材库2) === */
+.ml-card {
+  display: flex;
+  flex-direction: column;
+}
+.ml-card.is-selected {
+  border-color: #18181B !important;
+  box-shadow: 0 0 0 1px #18181B;
+}
+.ml-thumb-wrap {
+  position: relative;
+}
+.ml-card-check {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #18181B;
+}
+.ml-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px 10px;
+}
+.ml-card-body h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #52525B;
+}
+.ml-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #F2F0EB;
+}
+button.ml-action-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  color: #18181B;
+  background: #F4F3EF;
+  border: 1px solid #E6E4DF;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button.ml-action-btn:hover {
+  background: #EAE8E2;
+  border-color: #D4D1C9;
+}
+button.ml-del-btn {
+  flex: 0 0 auto;
+  color: #B42318;
+  background: #FEF3F2;
+  border: 1px solid #FECDCA;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button.ml-del-btn:hover {
+  background: #FEE4E2;
+}
+button.ml-danger-btn {
+  color: #B42318;
+  background: #FEF3F2;
+  border: 1px solid #FECDCA;
+}
+button.ml-danger-btn:hover {
+  background: #FEE4E2;
+}
+
+/* === 3-in-1 Structured Upload Dialog (matching 生产素材库) === */
+[hidden] { display: none !important; }
+.ml-tags .ml-outfit {
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+dialog.ml-upload-dlg {
+  border: 1px solid #E6E4DF;
+  border-radius: 12px;
+  width: min(780px, 95vw);
+  max-height: 92vh;
+  padding: 18px 22px;
+  color: #18181B;
+  background: #FFFFFF;
+  box-shadow: 0 22px 54px rgba(24, 24, 27, 0.18);
+}
+dialog.ml-upload-dlg::backdrop {
+  background: rgba(24, 24, 27, 0.45);
+  backdrop-filter: blur(2px);
+}
+.ml-up-head,
+.ml-up-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ml-up-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.ml-up-tabs {
+  display: flex;
+  gap: 6px;
+  background: #F4F3EF;
+  padding: 4px;
+  border-radius: 9px;
+  margin: 12px 0 14px;
+  border: 1px solid #E6E4DF;
+}
+.ml-up-tab {
+  flex: 1;
+  border: none !important;
+  background: transparent !important;
+  color: #52525B !important;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  height: auto !important;
+}
+.ml-up-tab.active {
+  background: #FFFFFF !important;
+  color: #18181B !important;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08);
+}
+.ml-up-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ml-field-lbl {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #3F3F46;
+}
+.ml-field-lbl select,
+.ml-field-lbl input {
+  width: 100%;
+  min-width: 0;
+}
+.ml-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 5px 0;
+}
+.ml-pill-btn {
+  border: 1px solid #DCD9D0 !important;
+  background: #FAF9F7 !important;
+  color: #27272A !important;
+  border-radius: 7px;
+  padding: 6px 13px !important;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  height: auto !important;
+  transition: all .14s ease;
+}
+.ml-pill-btn:hover {
+  border-color: #A1A1AA !important;
+  background: #F4F3EF !important;
+}
+.ml-pill-btn.active {
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.14);
+}
+.ml-path-box {
+  background: #F6F5F2;
+  border: 1px solid #E6E4DF;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #3F3F46;
+  margin: 10px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.ml-path-box.warn {
+  background: #FEFCE8;
+  border-color: #FDE68A;
+  color: #854D0E;
+  font-family: inherit;
+}
+.ml-file-drop {
+  border: 1.5px dashed #D4D1C9;
+  background: #FAF9F7;
+  border-radius: 9px;
+  padding: 14px;
+  text-align: center;
+  margin: 8px 0 10px;
+  transition: border-color .15s, background .15s;
+}
+.ml-file-drop.drag {
+  border-color: #18181B;
+  background: #F1F0EC;
+}
+.ml-check-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #3F3F46;
+  cursor: pointer;
+}
+.ml-check-lbl input {
+  width: auto !important;
+  margin: 0;
+  accent-color: #18181B;
+}
+.ml-matrix-card {
+  border: 1px solid #E6E4DF;
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 9px 0;
+  background: #FAF9F7;
+}
+.ml-matrix-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .ml-matrix-slots {
+    grid-template-columns: 1fr;
+  }
+}
+.ml-m-slot {
+  border: 1px dashed #D4D1C9;
+  background: #FFFFFF;
+  border-radius: 7px;
+  padding: 9px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+  font-size: 12px;
+}
+.ml-m-slot.has-files {
+  border-style: solid;
+  border-color: #157347;
+  background: #ECFDF3;
+}
+.ml-m-slot.drag {
+  border-color: #18181B;
+  background: #F4F3EF;
+}
+.ml-m-slot .slot-cnt {
+  font-size: 11.5px;
+  color: #71717A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ml-m-slot.has-files .slot-cnt {
+  color: #157347;
+  font-weight: 600;
+}
+.ml-m-slot .slot-btns {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+.ml-m-slot button {
+  font-size: 11.5px !important;
+  padding: 3px 9px !important;
+  height: 26px !important;
+}

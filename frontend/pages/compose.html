@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>文案工厂 · Stitchflow</title>
+  <link rel="icon" href="data:,">
+  
+  <link rel="stylesheet" href="/compose.css?v=rename20261215">
+  <script src="/ui-common.js?v=bal20261217" defer></script>
+  <script src="/audience-analysis-ui.js" defer></script>
+  <script src="/common-compose.js" defer></script>
+  <script src="/audience-compose.js?v=rename20261215" defer></script>
+  <script src="/compose.js?v=nav20261216" defer></script>
+<link rel="stylesheet" href="/ui.css?v=bal20261217"></head>
+<body class="compose-page studio-ui">
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="系统导航"></aside>
+    <main class="workspace compose-workspace">
+      <header class="topbar compose-top">
+        <div class="breadcrumbs" id="breadcrumbs">文案工厂</div>
+      </header>
+      <div class="compose-shell">
+        <aside class="compose-sessions" aria-label="创作会话">
+          <div class="session-panel-head">
+            <h2>文案</h2>
+            <button id="new-session" class="primary" type="button"><span aria-hidden="true">＋</span> 新建</button>
+          </div>
+          <div class="session-filters">
+            <input id="session-search" type="search" placeholder="搜索文案" aria-label="搜索会话">
+            <div id="session-filters" class="session-segments" aria-label="会话筛选">
+              <button type="button" data-scope="all" aria-pressed="true">全部</button>
+              <button type="button" data-scope="active" aria-pressed="false">进行中</button>
+              <button type="button" data-scope="archived" aria-pressed="false">已归档</button>
+            </div>
+          </div>
+          <div class="session-scroll" id="session-list" aria-label="会话列表"></div>
+          <button id="session-more" class="session-more" type="button" hidden>加载更多会话</button>
+          <div class="session-panel-foot">
+            <button id="trash-toggle" class="text-button" type="button">回收站</button>
+          </div>
+        </aside>
+        <section class="compose-frame">
+          <div id="workspace-empty" class="workspace-empty" role="status">
+            
+            <h1>开始一篇新文案</h1><p class="desktop-empty-help">填写创作需求，生成草稿，再精修并定稿。定稿后可进入视频创作。</p>
+            <button id="empty-new" class="primary" type="button">新建文案</button>
+          </div>
+          <div id="workspace-current" class="workspace-current" hidden>
+            <header class="current-header">
+              <div class="current-title">
+                <h1 id="session-title"></h1>
+                <button id="rename-session" class="text-button" type="button">重命名</button>
+                <span id="save-state" class="save-state" role="status"></span>
+              </div>
+              <div class="current-actions"><button id="process-button" type="button">任务进度</button><button id="manage-session" type="button">管理会话</button></div>
+            </header>
+            <nav id="stage-tabs" class="stage-tabs" aria-label="创作阶段">
+              <button type="button" data-stage="brief">需求</button>
+              <button type="button" data-stage="selection">草稿</button>
+              <button type="button" data-stage="refine">定稿</button>
+            </nav>
+            <div id="archived-note" class="workspace-note" hidden>此会话已归档。恢复归档后可继续创作。</div>
+            <div id="workspace-error" class="workspace-error" role="alert" hidden></div>
+            <div id="stage-body" class="stage-body">
+              <section id="stage-brief" class="stage stage-brief" aria-label="创作需求">
+                <div class="stage-scroll">
+                  <form id="config-form" class="requirements-grid" novalidate>
+                    <fieldset id="config-fields" class="config-fields">
+                      <section id="brief-product" class="brief-panel" aria-labelledby="brief-product-title">
+                        <h2 id="brief-product-title">主推商品</h2>
+                        <div id="product-category"></div>
+                        <div id="category-suggestions"></div>
+                        <div class="brief-materials">
+                          <div class="brief-materials-head">
+                            <label for="product-description">商品资料</label>
+                            <button id="infer-product" class="secondary-action" type="button">AI 识别</button>
+                          </div>
+                          <textarea id="product-description" rows="3"
+                            placeholder="例如：高腰直筒西装裤，面料有垂感，适合上班通勤。"></textarea>
+                          <div class="brief-materials-meta">
+                            <span id="inference-feedback" role="status"></span>
+                            <span id="description-count">0 / 2000</span>
+                          </div>
+                          <div id="legacy-facts" hidden>
+                            <p id="legacy-facts-text"></p>
+                            <button id="edit-legacy-facts" class="brief-link" type="button">编辑已有补充事实</button>
+                          </div>
+                        </div>
+                        <div id="product-facts"></div>
+                        <div id="fact-suggestions"></div>
+                      </section>
+                      <section id="brief-direction" class="brief-panel" aria-labelledby="brief-direction-title">
+                        <h2 id="brief-direction-title">这次讲什么</h2>
+                        <div id="selling-points"></div>
+                        <div id="selling-suggestions"></div>
+                        <div id="target-audience"></div>
+                        <div id="wearing-scene"></div>
+                        <div id="clothing-style"></div>
+                        <div id="styling-experience"></div>
+                        <div id="styling-suggestions"></div>
+                        <div id="focus-summary" class="focus-summary"></div>
+                      </section>
+                      <section id="brief-output" class="brief-panel" aria-labelledby="brief-output-title">
+                        <h2 id="brief-output-title">成稿要求</h2>
+                        <label class="brief-duration" for="duration">
+                          <span>目标时长 </span>
+                          <span class="duration-input"><input id="duration" type="number" min="1" step="1" value="30" required><span>秒</span></span>
+                        </label>
+                        <div id="language-expression"></div>
+                        <div id="video-form"></div>
+                        <div id="opening-hook"></div>
+                        <p id="opening-conflict" class="brief-warning" role="status" hidden></p>
+                        <label class="brief-materials" for="extra-requirements">
+                          <span>额外要求</span>
+                          <textarea id="extra-requirements" rows="4" placeholder="例如：不要以痛点开场。"></textarea>
+                        </label>
+                      </section>
+                    </fieldset>
+                  </form>
+                </div>
+              </section>
+              <section id="stage-selection" class="stage stage-selection" hidden aria-label="方案筛选">
+                <div class="stage-scroll">
+                  <div class="section-toolbar">
+                    <div><h2>方案筛选</h2><p id="batch-meta"></p></div>
+                    <div class="toolbar-actions">
+                      <button id="back-to-brief" type="button">← 返回需求</button>
+                      <select id="batch-select" aria-label="切换生成批次"></select>
+                      <button id="batch-more" type="button" hidden>更多批次</button>
+                      <button id="regenerate" type="button">重新生成 3 篇</button>
+                    </div>
+                  </div>
+                  <div id="draft-list" class="draft-grid"></div>
+                </div>
+              </section>
+              <section id="stage-refine" class="stage stage-refine" hidden aria-label="精修定稿">
+                <div class="refine-grid">
+                  <article class="compose-card editor-panel">
+                    <header class="editor-head">
+                      <div><h2 id="draft-title"></h2><p id="draft-meta"></p></div>
+                      <div class="editor-actions">
+                        <button id="back-to-selection" type="button">← 返回草稿</button>
+                        <button id="switch-draft" type="button">切换方案</button>
+                        <button id="open-versions" type="button">版本历史</button>
+                        <button id="copy-draft" type="button">复制</button>
+                      </div>
+                    </header>
+                    <div id="final-note" class="final-note" hidden>
+                      <span id="final-description"></span><button id="copy-final" class="text-button" type="button">复制最终文案</button><button id="make-video" class="text-button" type="button">制作视频</button><button id="make-model-outfit" class="text-button" type="button">模特穿搭</button>
+                    </div>
+                    <div class="editor-scroll">
+                      <div id="draft-content" class="copy-body"></div>
+                      <textarea id="manual-content" aria-label="编辑文案" maxlength="5000" hidden></textarea>
+                    </div>
+                    <footer class="editor-footer">
+                      <div class="editor-actions">
+                        <button id="edit-draft" type="button">编辑文案</button>
+                        <button id="cancel-edit" type="button" hidden>取消</button>
+                        <button id="save-edit" type="button" class="primary" hidden>保存新版本</button>
+                      </div>
+                      <button id="finalize" class="primary" type="button">确认定稿</button>
+                    </footer>
+                  </article>
+                  <aside class="compose-card assistant-panel" aria-label="AI 修改助手">
+                    <header class="assistant-head"><h2>AI 修改助手</h2><p id="assistant-target"></p></header>
+                    <div id="conversation" class="conversation" aria-label="对话记录" aria-live="polite"></div>
+                    <form id="revision-form" class="revision-form">
+                      <div id="quick-instructions" class="quick-instructions"></div>
+                      <label for="revision-instruction" class="sr-only">修改要求</label>
+                      <textarea id="revision-instruction" rows="3" placeholder="输入想修改的地方…"></textarea>
+                      <button id="send-revision" class="primary" type="submit">发送修改要求</button>
+                    </form>
+                  </aside>
+                </div>
+              </section>
+            </div>
+            <footer id="action-bar" class="workspace-footer">
+              <div id="task-status" aria-live="polite"></div>
+              <button id="retry-task" type="button" hidden>重试任务</button>
+              <button id="generate" class="primary" type="button">生成 3 篇文案</button>
+            </footer>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
+

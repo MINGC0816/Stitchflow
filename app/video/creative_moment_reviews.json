@@ -1,0 +1,455 @@
+{
+  "fd01fd7263e3551364ef26d874576e5b26575d91e89e4761f17e8294f3bf4b12": [
+    {
+      "start": 0.55,
+      "end": 5.5,
+      "tags": [
+        "蓝色卫衣",
+        "灰色马甲",
+        "拖动展示"
+      ],
+      "verified": true
+    }
+  ],
+  "97f5ce55d493fbbf6a304e219fb9df4fa3e17b283606c55564dc741c7cc2d749": [
+    {
+      "start": 3,
+      "end": 9,
+      "tags": [
+        "蓝色卫衣",
+        "蒸汽熨烫"
+      ],
+      "verified": true
+    }
+  ],
+  "0e2bc963b25fb09ebe4672dd86c765563890d46474c0a7cc5c728983ab1aa6d3": [
+    {
+      "start": 17,
+      "end": 36,
+      "tags": [
+        "蓝紫外套",
+        "收袖折入",
+        "对折叠衣"
+      ],
+      "verified": true
+    },
+    {
+      "start": 53,
+      "end": 68,
+      "tags": [
+        "浅灰上衣",
+        "折入压平",
+        "对折叠衣"
+      ],
+      "verified": true
+    },
+    {
+      "start": 74,
+      "end": 89,
+      "tags": [
+        "蓝紫长裤",
+        "分段折起",
+        "压平叠衣"
+      ],
+      "verified": true
+    }
+  ],
+  "1c06e6d2ac93f269ac93074782da02ea3560e23459a2c915c85ba6291d97ec73": [
+    {
+      "start": 12,
+      "end": 20,
+      "tags": [
+        "蓝色卫衣",
+        "装入透明袋"
+      ],
+      "verified": true
+    },
+    {
+      "start": 74,
+      "end": 81,
+      "tags": [
+        "衣物核对",
+        "封袋"
+      ],
+      "verified": true
+    }
+  ],
+  "7a9a0ca5822f8305012e688a875d3fd9a3839c2e1821869d10ff37829d37a118": [
+    {
+      "start": 2.7,
+      "end": 7.35,
+      "tags": [
+        "手提袋",
+        "推门离店"
+      ],
+      "verified": true
+    }
+  ],
+  "128856b12286de3d001d245f673e0c253d356f8f0bde3abb89d939ea8494a1f7": [
+    {
+      "start": 1.1,
+      "end": 6.7,
+      "tags": [
+        "白衬衫",
+        "米色叠穿",
+        "展示"
+      ],
+      "verified": true
+    }
+  ],
+  "767ab3425edc6891f2295161d182917d8c2b277b024eeb90b91506122fae0c2d": [
+    {
+      "start": 43,
+      "end": 52,
+      "tags": [
+        "米色针织",
+        "折叠"
+      ],
+      "verified": true
+    },
+    {
+      "start": 72,
+      "end": 80,
+      "tags": [
+        "白衬衫",
+        "叠衣"
+      ],
+      "verified": true
+    }
+  ],
+  "07659352f4ce177d29c4d104e0f600eb2e5be31ee618c3d4754aa89e8f60e070": [
+    {
+      "start": 82,
+      "end": 88.5,
+      "tags": [
+        "衣物核对",
+        "双套装袋"
+      ],
+      "verified": true
+    }
+  ],
+  "528045ad21f3349f4cb6db0cc5de86a683b5bf221d2b5f4ed6d030884baba823": [
+    {
+      "start": 0.6,
+      "end": 5.9,
+      "tags": [
+        "米色开衫",
+        "红色内搭",
+        "牛仔裤",
+        "拖动展示"
+      ],
+      "verified": true
+    }
+  ],
+  "61ad4e1fcdb3445ed6582581e796e6673cd212b43037c182d64fedf430a65764": [
+    {
+      "start": 0.3,
+      "end": 4.7,
+      "tags": [
+        "米色开衫",
+        "蒸汽熨烫"
+      ],
+      "verified": true
+    }
+  ],
+  "486c53f7f5a55d23bc396cae72f9f7d70390cb96a796772970a5c2d51c02af78": [
+    {
+      "start": 1,
+      "end": 6,
+      "tags": [
+        "红色针织",
+        "熨烫"
+      ],
+      "verified": true
+    }
+  ],
+  "6aca9a2ff8988b2fe17f9c96dc03b9dea542ae3ab719c602294ed572282a0e51": [
+    {
+      "start": 135,
+      "end": 146,
+      "tags": [
+        "米色开衫",
+        "装入包装袋"
+      ],
+      "verified": true
+    },
+    {
+      "start": 12,
+      "end": 23,
+      "tags": [
+        "米色开衫",
+        "折叠整理"
+      ],
+      "verified": true
+    }
+  ],
+  "73c738a06fea96f3c893f32cf0eb7b56687deda509f03d33f2c3aa29b4f59174": [
+    {
+      "start": 0.3,
+      "end": 3.9,
+      "tags": [
+        "现金交接",
+        "收银"
+      ],
+      "verified": true
+    }
+  ],
+  "f604f0682865522bb5a6118e0fa7d9ce631c304294b2358648e22b4dab77e049": [
+    {
+      "start": 2.6,
+      "end": 9.9,
+      "tags": [
+        "米杏开衫",
+        "白色内搭",
+        "牛仔裤",
+        "提起衣架",
+        "展开全套"
+      ],
+      "verified": true
+    }
+  ],
+  "0f56b0ec4063fc259952b438f2d5017f05ab7bbbf37441cc68b0dd32fe570a69": [
+    {
+      "start": 0.2,
+      "end": 3.9,
+      "tags": [
+        "米杏开衫",
+        "拉开衣袖",
+        "蒸汽熨烫"
+      ],
+      "verified": true
+    },
+    {
+      "start": 5.1,
+      "end": 10.4,
+      "tags": [
+        "米杏开衫",
+        "熨烫门襟"
+      ],
+      "verified": true
+    }
+  ],
+  "ff24fd841541288acf8ced5b5ecb2f52dd2c8903a81bb6d7e229895ecbc22ea9": [
+    {
+      "start": 32,
+      "end": 39,
+      "tags": [
+        "同店补充",
+        "浅黄手提袋",
+        "装袋"
+      ],
+      "verified": true
+    },
+    {
+      "start": 43,
+      "end": 49,
+      "tags": [
+        "同店补充",
+        "提袋",
+        "收拢袋口"
+      ],
+      "verified": true
+    }
+  ],
+  "b114faccc05069217f61e05e1e082f92d5a58d139393d4de382f9b138d60d9b7": [
+    {
+      "start": 40.5,
+      "end": 47.8,
+      "tags": [
+        "米杏开衫",
+        "收袖",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 26,
+      "end": 31,
+      "tags": [
+        "米杏开衫",
+        "翻面整理"
+      ],
+      "verified": true
+    }
+  ],
+  "f70b8fc7ac5429e2b52a2f93596bf6b6dd110b1f9e8d003043b520870d5b1254": [
+    {
+      "start": 0,
+      "end": 2.65,
+      "tags": [
+        "米杏开衫",
+        "扫码核对",
+        "吊牌"
+      ],
+      "verified": true
+    }
+  ],
+  "c857749e065c6427b85b4a255944366a530754d360eb677cc2c90ee388a2cf85": [
+    {
+      "start": 0.12,
+      "end": 1.94,
+      "tags": [
+        "同店补充",
+        "现金交接",
+        "顾客付款"
+      ],
+      "verified": true
+    }
+  ],
+  "22c36da9118dd4327d55ee9d1c5eda4a62d480b26b0fb51717d8c82c1f855177": [
+    {
+      "start": 1.8,
+      "end": 5.33,
+      "tags": [
+        "同店补充",
+        "推门",
+        "提袋离店"
+      ],
+      "verified": true
+    }
+  ],
+  "27962cbfcd28cbc05db0e87ab8f43b4eaec7150a5f974e054e82dc4c2b6f4717": [
+    {
+      "start": 17.5,
+      "end": 24.8,
+      "tags": [
+        "蓝灰针织",
+        "收袖",
+        "折叠"
+      ],
+      "verified": true
+    },
+    {
+      "start": 151,
+      "end": 165,
+      "tags": [
+        "叠放",
+        "装入黑色包装袋"
+      ],
+      "verified": true
+    },
+    {
+      "start": 211,
+      "end": 224,
+      "tags": [
+        "手提袋",
+        "装袋"
+      ],
+      "verified": true
+    }
+  ],
+  "29fc674fc26bf97dca21196daa0eabf741d843e7934ce154eff4114a77400fd0": [
+    {
+      "start": 0.38,
+      "end": 2.5,
+      "tags": [
+        "现金交接",
+        "收银"
+      ],
+      "verified": true
+    }
+  ],
+  "023662585ba1f87985c1ad5cf9ef086bc7930f21b070c54ee43993ae221e36f1": [
+    {
+      "start": 54,
+      "end": 62,
+      "tags": [
+        "卡其外套",
+        "折叠整理"
+      ],
+      "verified": true
+    },
+    {
+      "start": 181,
+      "end": 193,
+      "tags": [
+        "折叠装袋"
+      ],
+      "verified": true
+    },
+    {
+      "start": 220,
+      "end": 231,
+      "tags": [
+        "装入购物袋"
+      ],
+      "verified": true
+    }
+  ],
+  "e8a1bd80620e334192b7389b3344b4c459e84099393562a866daef999a2fc393": [
+    {
+      "start": 14.0,
+      "end": 25.0,
+      "tags": [
+        "第一套",
+        "米色毛领外套",
+        "收袖折入",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 27.2,
+      "end": 34.4,
+      "tags": [
+        "第一套",
+        "米色百褶裙",
+        "纵向对折",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 35.8,
+      "end": 41.4,
+      "tags": [
+        "第二套",
+        "奶油色盘扣上衣",
+        "收折袖口",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 43.2,
+      "end": 49.4,
+      "tags": [
+        "第二套",
+        "灰褐长裤",
+        "分段折短",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 52.5,
+      "end": 65.0,
+      "tags": [
+        "第三套",
+        "浅蓝针织衫",
+        "拆搭收袖",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 66.8,
+      "end": 73.5,
+      "tags": [
+        "第三套",
+        "米白毛领马甲",
+        "收折衣身",
+        "折叠压平"
+      ],
+      "verified": true
+    },
+    {
+      "start": 171.0,
+      "end": 184.0,
+      "tags": [
+        "装入黑色包装袋"
+      ],
+      "verified": true
+    }
+  ]
+}

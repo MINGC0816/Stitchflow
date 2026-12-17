@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>讲解素材库 · Stitchflow</title>
+<link rel="stylesheet" href="/ui.css?v=bal20261217">
+<style>
+[hidden]{display:none!important}
+.bl-toolbar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.bl-toolbar label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:500;color:#475569;min-width:124px}
+.bl-toolbar select,.bl-toolbar input{height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #d6d3cd;border-radius:8px;background:#fff;font-size:13px;color:#18181b}
+.bl-toolbar button,.page-actions .bl-act-btn{height:36px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;font-size:13px;border-radius:8px;white-space:nowrap}
+.bl-search-wrap{flex:1;min-width:210px;max-width:360px}
+
+.bl-groups{display:grid;gap:16px}
+.bl-date-group{border:1px solid #e6e4df;border-radius:12px;background:#faf9f6;padding:14px}
+.bl-date-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #ece9e2}
+.bl-date-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bl-date-title h2{margin:0;font-size:16px;font-weight:700;color:#18181b}
+.bl-date-sub{font-size:12.5px;color:#64748b}
+.bl-date-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bl-date-acts button,.bl-date-acts a.page-link{height:34px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:0 13px;font-size:12.5px;border-radius:8px;white-space:nowrap}
+
+.bl-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:13px}
+.bl-card{display:flex;flex-direction:column;padding:10px;border:1px solid #e6e4df;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(24,24,27,.03);transition:border-color .15s,box-shadow .15s,transform .15s}
+.bl-card:hover{border-color:#c7c3ba;box-shadow:0 8px 20px rgba(24,24,27,.07);transform:translateY(-1px)}
+.bl-card.is-selected{border-color:#18181b;box-shadow:0 0 0 1px #18181b}
+.bl-card.is-dup{opacity:.78;background:#fcfbf9;border-style:dashed}
+.bl-pic{position:relative;aspect-ratio:4/5;background:#141518;border-radius:8px;overflow:hidden;cursor:pointer}
+.bl-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.bl-pic time{position:absolute;right:8px;bottom:8px;color:#fff;background:rgba(24,24,27,.82);padding:2px 8px;font-size:11px;border-radius:5px;font-variant-numeric:tabular-nums}
+.bl-kind-badge{position:absolute;left:32px;top:8px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;backdrop-filter:blur(4px);max-width:calc(100% - 42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl-kind-badge.talking{background:rgba(24,24,27,.76);color:#f8fafc}
+.bl-kind-badge.broll{background:rgba(180,83,9,.86);color:#fff}
+.bl-kind-badge.dup{background:rgba(154,103,0,.9);color:#fff}
+.bl-chk{position:absolute;left:8px;top:8px;z-index:2;width:17px;height:17px;accent-color:#18181b;cursor:pointer}
+.bl-body{padding:10px 2px 8px;display:grid;gap:5px}
+.bl-body b{font-size:13.5px;font-weight:600;color:#18181b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl-body small{font-size:12px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bl-pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:500}
+.bl-pill.done{color:#157347;background:#ecfdf3;border:1px solid #cbead8}
+.bl-pill.running,.bl-pill.pending{color:#9a6700;background:#fffbeb;border:1px solid #fde68a}
+.bl-pill.failed{color:#b42318;background:#fef3f2;border:1px solid #fecdca}
+.bl-snippet{background:#f7f6f3;border:1px solid #ece9e2;border-radius:7px;padding:7px 9px;box-sizing:border-box;cursor:pointer;transition:border-color .15s,background .15s}.bl-snippet:hover{border-color:#d4d0c7;background:#f2f0ea}.bl-snippet-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.5;height:3em;color:#3f3f46;word-break:break-word}
+.bl-actions{display:flex;gap:6px;margin-top:auto;padding-top:8px;border-top:1px solid #f2f0eb}
+.bl-actions button{flex:1;height:32px;padding:0 8px;font-size:12px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.bl-btn-primary{background:#18181b;color:#fff;border:1px solid #18181b}
+.bl-btn-primary:hover:not(:disabled){background:#27272a}
+.bl-btn-soft{background:#f4f3ef;color:#18181b;border:1px solid #e6e4df}
+.bl-btn-soft:hover{background:#eae8e2}
+.bl-btn-danger{flex:0 0 auto!important;color:#b42318;background:#fef3f2;border:1px solid #fecdca;padding:0 10px!important}
+.bl-btn-danger:hover{background:#fee4e2}
+#status:not(:empty){padding:10px 14px;color:#854d0e;background:#fefce8;border:1px solid #fde68a;border-radius:9px;margin:0 0 12px;font-size:13px}
+dialog.bl-dlg{width:min(980px,94vw);max-height:90vh;border:1px solid #e6e4df;border-radius:14px;padding:18px 22px;box-shadow:0 24px 64px rgba(15,23,42,.22);background:#fff}
+dialog.bl-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
+.bl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bl-space{flex:1}
+.bl-dlg-grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;margin-top:14px}
+@media(max-width:760px){.bl-dlg-grid{grid-template-columns:1fr}}
+.bl-dlg video{width:100%;max-height:60vh;background:#0f1012;border-radius:10px;object-fit:contain}
+.bl-seg-list{max-height:60vh;overflow:auto;display:grid;gap:6px;padding-right:4px}
+.bl-seg{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid #ece9e2;border-radius:8px;background:#fafaf8;cursor:pointer;text-align:left;font-size:12.5px;line-height:1.45}
+.bl-seg:hover{border-color:#c7c3ba;background:#f3f1ec}
+.bl-seg time{font-size:11px;color:#71717a;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:1px}
+.bl-up-tabs{display:flex;gap:6px;background:#f4f3ef;padding:4px;border-radius:9px;margin:10px 0 14px;border:1px solid #e6e4df}
+.bl-up-tab{flex:1;border:none;background:transparent;color:#52525b;font-size:12.5px;font-weight:500;padding:7px 10px;border-radius:6px;cursor:pointer;height:auto}
+.bl-up-tab.active{background:#fff;color:#18181b;font-weight:600;box-shadow:0 1px 3px rgba(24,24,27,.08)}
+.bl-up-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:6px 0}
+.bl-field-lbl{display:grid;gap:5px;font-size:12px;font-weight:500;color:#3f3f46}
+.bl-field-lbl select,.bl-field-lbl input{height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #d6d3cd;border-radius:8px;background:#fff;font-size:13px;color:#18181b;width:100%}
+.bl-path-box{background:#f6f5f2;border:1px solid #e6e4df;border-radius:8px;padding:8px 12px;font-size:12px;color:#3f3f46;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.bl-path-box.warn{background:#fefce8;border-color:#fde68a;color:#854d0e;font-family:inherit}
+.bl-file-drop{border:1.5px dashed #d4d1c9;background:#faf9f7;border-radius:9px;padding:14px;text-align:center;transition:border-color .15s,background .15s}
+.bl-file-drop.drag{border-color:#18181b;background:#f1f0ec}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <main class="workspace">
+    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">讲解素材库</div></header>
+    <div class="content">
+      <div class="page-intro">
+        <div>
+          <h1>讲解素材库</h1>
+          <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">集中管理全部口播讲解原片，可按门店、拍摄日期、转写状态或关键词筛选查看。</p>
+        </div>
+        <div class="page-actions">
+          <a class="page-link bl-act-btn" href="/blogger-explainer">前往博主讲解</a>
+          <button type="button" class="bl-act-btn" id="scanBtn">重新扫描</button>
+          <button type="button" class="primary bl-act-btn" id="addBtn">+ 导入讲解素材</button>
+        </div>
+      </div>
+
+      <div id="status" role="status" aria-live="polite"></div>
+
+      <section class="card">
+        <div class="bl-toolbar">
+          <label><span>门店</span><select id="storeFilter"><option value="">所有门店</option></select></label>
+          <label><span>拍摄日期</span><select id="dateFilter"><option value="">全部日期</option></select></label>
+          <label><span>转写状态</span><select id="stateFilter">
+            <option value="">全部状态</option>
+            <option value="done">已转写可用</option>
+            <option value="running">GPU 转写中</option>
+            <option value="pending">待转写</option>
+            <option value="failed">转写失败</option>
+          </select></label>
+          <label class="bl-search-wrap"><span>搜索</span><input id="search" type="search" placeholder="搜索文件名、日期或口播台词关键词…"></label>
+          <button type="button" id="resetFilterBtn">重置</button>
+          <button type="button" id="selectAllBtn">全选当前</button>
+          <button type="button" id="batchDeleteBtn" class="bl-btn-danger" hidden>批量删除</button>
+          <span id="countText" style="font-size:12px;color:#64748b;margin-left:auto;line-height:36px">共 0 条素材</span>
+        </div>
+        <div id="groupsWrap" class="bl-cards"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<dialog id="uploadDlg" class="bl-dlg" style="width:min(660px,94vw)">
+  <div class="bl-row"><h2 style="margin:0;font-size:16px">导入讲解素材</h2><div class="bl-space"></div><button type="button" data-close>关闭</button></div>
+  <div class="bl-up-tabs" role="tablist">
+    <button type="button" class="bl-up-tab active" data-blmode="single">按门店与日期上传</button>
+    <button type="button" class="bl-up-tab" data-blmode="folder">按文件夹整批导入</button>
+  </div>
+
+  <div id="blUpSingleWrap" style="display:grid;gap:11px">
+    <div class="bl-up-grid">
+      <div class="bl-field-lbl">门店（下拉选择三家门店或新建）
+        <select id="upStoreSel"></select>
+        <div id="upStoreNewWrap" hidden><input id="upStoreNew" placeholder="输入新门店，如：和谐广场店"></div>
+      </div>
+      <div class="bl-field-lbl">拍摄日期（可选已有日期或新建）
+        <select id="upDateSel"></select>
+        <div id="upDateNewWrap" hidden><input id="upDateNew" placeholder="输入拍摄日期，如 12.16"></div>
+      </div>
+    </div>
+    <div class="bl-path-box" id="upPathPreview"></div>
+    <div class="bl-file-drop" id="upDropZone">
+      <div style="font-size:13px;font-weight:500;color:#18181b;margin-bottom:6px">选择或拖拽该门店当日的讲解视频（支持多选 .mov / .mp4 / .m4v / .mkv / .webm）</div>
+      <input id="upFiles" type="file" multiple accept=".mov,.mp4,.m4v,.mkv,.webm" style="max-width:340px">
+      <div id="upFilesHint" style="font-size:12px;color:#64748b;margin-top:5px"></div>
+    </div>
+    <div class="bl-row">
+      <span style="font-size:12px;color:#64748b">同一门店同一日期下的多段原片会自动归组，上传后自动排队 GPU 字级语音转写。</span>
+      <div class="bl-space"></div>
+      <button type="button" class="primary" id="doUploadFiles">导入所选视频</button>
+    </div>
+  </div>
+
+  <div id="blUpFolderWrap" hidden style="display:grid;gap:11px">
+    <p style="font-size:12.5px;color:#475569;margin:2px 0">支持直接选择整个<strong>门店文件夹</strong>或包含多家门店的「博主讲解素材库」总文件夹，自动按 <code>门店 / 拍摄日期 / 视频文件.mov</code> 归档：</p>
+    <div class="bl-path-box" style="font-family:inherit;line-height:1.7">
+      示例：<code>高新店 / 12.16 / 视频1.mov</code>、<code>经四路店 / 12.16 / 视频1.mov</code>、<code>万象城店 / 12.16 / 视频1.mov</code>
+    </div>
+    <input id="upFolder" type="file" multiple webkitdirectory directory>
+    <button type="button" class="primary" id="doUploadFolder">按目录结构整批导入</button>
+  </div>
+
+  <p id="upProgress" style="font-size:12.5px;font-weight:500;color:#157347;margin:10px 0 0"></p>
+</dialog>
+
+<dialog id="detailDlg" class="bl-dlg">
+  <div class="bl-row">
+    <div>
+      <h2 id="detailTitle" style="margin:0;font-size:16px">原片详情</h2>
+      <small id="detailMeta" style="color:#64748b;font-size:12px"></small>
+    </div>
+    <div class="bl-space"></div>
+    <button type="button" id="retranscribeBtn">重新转写</button>
+    <button type="button" class="primary" id="openExplainerBtn">打开当日整片精剪</button>
+    <button type="button" data-close>关闭</button>
+  </div>
+  <div class="bl-dlg-grid">
+    <div><video id="detailVideo" controls playsinline></video></div>
+    <div>
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px" id="detailSegHead">字级对齐逐句文稿（点击句子跳转试听）</div>
+      <div id="detailSegs" class="bl-seg-list"></div>
+    </div>
+  </div>
+</dialog>
+
+<script src="/ui-common.js?v=bal20261217"></script>
+<script>
+UI.setNav('/blogger-library', '讲解素材库');
+const $ = id => document.getElementById(id);
+const API = '/api/blogger';
+let catalog = {items: [], batches: [], stores: [], dates: []};
+let selectedIds = new Set();
+let visibleIds = [];
+let activeAsset = null;
+let pollTimer = null;
+
+async function req(path, body) {
+  const res = await fetch(API + path, body === undefined ? {cache: 'no-store'} : {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+
+function fmtDur(s) {
+  const n = Math.max(0, Number(s) || 0);
+  const m = Math.floor(n / 60), r = (n % 60).toFixed(1).padStart(4, '0');
+  return m > 0 ? `${m}:${r}` : `${n.toFixed(1)}s`;
+}
+
+function fillSelect(el, list, emptyLabel) {
+  const old = el.value;
+  el.replaceChildren(new Option(emptyLabel, ''), ...list.map(v => new Option(v, v)));
+  if (list.includes(old)) el.value = old;
+}
+
+function statusPill(item) {
+  const map = {
+    done: ['done', `已转写 · ${item.segment_count} 句`],
+    running: ['running', 'GPU 字级转写中…'],
+    pending: ['pending', '排队转写中…'],
+    no_speech: ['failed', '无有效口播'],
+    failed: ['failed', '转写失败']
+  };
+  const [cls, txt] = map[item.transcript_status] || ['pending', item.transcript_status];
+  return `<span class="bl-pill ${cls}">${txt}</span>`;
+}
+
+function openDateBatch(store, shootDate, projectId) {
+  if (projectId) {
+    location.href = `/blogger-explainer?id=${encodeURIComponent(projectId)}`;
+  } else {
+    location.href = `/blogger-explainer?store=${encodeURIComponent(store)}&date=${encodeURIComponent(shootDate)}`;
+  }
+}
+
+function updateBatchUI() {
+  const valid = new Set(catalog.items.map(i => i.id));
+  for (const id of [...selectedIds]) if (!valid.has(id)) selectedIds.delete(id);
+  $('batchDeleteBtn').hidden = !selectedIds.size;
+  $('batchDeleteBtn').textContent = `批量删除（${selectedIds.size}）`;
+  const allSel = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
+  $('selectAllBtn').textContent = allSel ? '取消全选' : '全选当前';
+}
+
+function syncDateOptions() {
+  const st = $('storeFilter').value;
+  const dates = st
+    ? [...new Set(catalog.items.filter(i => i.store === st).map(i => i.shoot_date).filter(Boolean))]
+    : (catalog.dates || []);
+  fillSelect($('dateFilter'), dates, '全部日期');
+}
+
+function render() {
+  const st = $('storeFilter').value, dt = $('dateFilter').value, state = $('stateFilter').value;
+  const q = $('search').value.trim().toLowerCase();
+  const rows = catalog.items.filter(item =>
+    (!st || item.store === st) &&
+    (!dt || item.shoot_date === dt) &&
+    (!state || item.transcript_status === state) &&
+    (!q || `${item.name} ${item.store} ${item.shoot_date} ${item.clip_label || ''} ${item.preview_text}`.toLowerCase().includes(q))
+  );
+  visibleIds = rows.map(r => r.id);
+  updateBatchUI();
+
+  if (!rows.length) {
+    $('countText').textContent = '共 0 条素材';
+    $('groupsWrap').innerHTML = '<p style="color:#64748b;font-size:13px;padding:26px 4px;grid-column:1/-1">暂无匹配的讲解素材，点击右上角「+ 导入讲解素材」上传。</p>';
+    return;
+  }
+
+  const batchMetaMap = new Map((catalog.batches || []).map(b => [`${b.store}__${b.shoot_date}`, b]));
+  $('countText').textContent = `共 ${rows.length} 条素材`;
+
+  const cards = rows.map(item => {
+    const key = `${item.store}__${item.shoot_date}`;
+    const bmeta = batchMetaMap.get(key) || {
+      store: item.store,
+      shoot_date: item.shoot_date,
+      all_transcribed: item.transcript_status === 'done',
+      project_id: '',
+      export_status: 'none'
+    };
+    const isSel = selectedIds.has(item.id);
+    const isDup = Boolean(item.is_duplicate_copy);
+    const badgeCls = isDup ? 'dup' : (item.clip_kind === 'broll' ? 'broll' : 'talking');
+    const badgeTxt = isDup ? '重复低清副本（合片自动跳过）' : (item.clip_label || '博主出镜讲解');
+
+    const card = document.createElement('div');
+    card.className = 'bl-card' + (isSel ? ' is-selected' : '') + (isDup ? ' is-dup' : '');
+    card.innerHTML = `
+      <div class="bl-pic">
+        <input type="checkbox" class="bl-chk" ${isSel ? 'checked' : ''} aria-label="选择 ${item.name}">
+        <span class="bl-kind-badge ${badgeCls}" title="${item.duplicate_note || badgeTxt}">${badgeTxt}</span>
+        <img src="${item.cover_url}" alt="${item.name}" loading="lazy">
+        <time>${fmtDur(item.duration)}</time>
+      </div>
+      <div class="bl-body">
+        <b title="${item.name}">${item.name}</b>
+        <small>${item.store} · ${item.shoot_date} · ${item.width}×${item.height}</small>
+        <div class="bl-pills">
+          ${statusPill(item)}
+          ${bmeta.export_status === 'done' ? '<span class="bl-pill done">当日已出片</span>' : ''}
+        </div>
+        <div class="bl-snippet" title="点击查看完整原片与口播文稿"><span class="bl-snippet-text">${isDup ? item.duplicate_note : (item.preview_text || (item.transcript_error ? '错误：' + item.transcript_error : '等待 GPU 语音转写…'))}</span></div>
+      </div>
+      <div class="bl-actions">
+        <button type="button" class="bl-btn-soft js-detail">原片 / 文稿</button>
+        <button type="button" class="bl-btn-primary js-cut" ${!bmeta.all_transcribed ? 'disabled' : ''}>当日整片</button>
+        <button type="button" class="bl-btn-danger js-del">删除</button>
+      </div>`;
+    const chk = card.querySelector('.bl-chk');
+    chk.onclick = e => {
+      e.stopPropagation();
+      if (chk.checked) selectedIds.add(item.id); else selectedIds.delete(item.id);
+      card.classList.toggle('is-selected', chk.checked);
+      updateBatchUI();
+    };
+    card.querySelector('.bl-pic').onclick = e => { if (e.target !== chk) openDetail(item.id, bmeta); };
+    card.querySelector('.js-detail').onclick = () => openDetail(item.id, bmeta);
+    card.querySelector('.js-cut').onclick = () => openDateBatch(bmeta.store, bmeta.shoot_date, bmeta.project_id);
+    card.querySelector('.js-del').onclick = () => deleteAssets([item]);
+    return card;
+  });
+
+  $('groupsWrap').replaceChildren(...cards);
+}
+
+async function load() {
+  clearTimeout(pollTimer);
+  try {
+    catalog = await req('/catalog');
+    fillSelect($('storeFilter'), allBloggerStores(), '所有门店');
+    syncDateOptions();
+    render();
+    if (catalog.items.some(i => i.transcript_status === 'pending' || i.transcript_status === 'running')) {
+      pollTimer = setTimeout(load, 3000);
+    }
+  } catch (e) {
+    $('status').textContent = e.message;
+  }
+}
+
+async function openDetail(aid, bmeta = null) {
+  try {
+    activeAsset = await req('/asset/' + encodeURIComponent(aid));
+    activeAsset._batchProjectId = bmeta?.project_id || '';
+    $('detailTitle').textContent = activeAsset.name;
+    $('detailMeta').textContent = `${activeAsset.store} · ${activeAsset.shoot_date} · ${activeAsset.clip_label || ''} · ${fmtDur(activeAsset.duration)} · 检测到 ${activeAsset.silences?.length || 0} 处气口停顿`;
+    $('openExplainerBtn').disabled = activeAsset.transcript_status !== 'done';
+    const v = $('detailVideo');
+    v.src = activeAsset.preview_url;
+    const segs = activeAsset.segments || [];
+    $('detailSegHead').textContent = `字级对齐逐句文稿 · 共 ${segs.length} 句（点击跳转试听）`;
+    if (!segs.length) {
+      $('detailSegs').innerHTML = `<p style="color:#64748b;font-size:12.5px">${activeAsset.transcript_error || '尚未完成转写，可点击右上角「重新转写」。'}</p>`;
+    } else {
+      $('detailSegs').replaceChildren(...segs.map(s => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'bl-seg';
+        b.innerHTML = `<time>${(s.start_ms/1000).toFixed(2)}s</time><span>${s.text}</span>`;
+        b.onclick = () => { v.currentTime = s.start_ms / 1000; v.play().catch(()=>{}); };
+        return b;
+      }));
+    }
+    $('detailDlg').showModal();
+  } catch (e) { $('status').textContent = e.message; }
+}
+
+async function deleteAssets(list) {
+  if (!list.length) return;
+  const msg = list.length === 1 ? `确定删除素材「${list[0].name}」吗？` : `确定删除选中的 ${list.length} 条素材吗？`;
+  if (!confirm(msg)) return;
+  try {
+    await req('/delete', {ids: list.map(x => x.id)});
+    list.forEach(x => selectedIds.delete(x.id));
+    await load();
+    UI.toast(`已删除 ${list.length} 条素材`);
+  } catch (e) { $('status').textContent = e.message; }
+}
+
+$('storeFilter').onchange = () => { syncDateOptions(); render(); };
+$('dateFilter').onchange = $('stateFilter').onchange = $('search').oninput = render;
+$('resetFilterBtn').onclick = () => {
+  $('storeFilter').value = '';
+  syncDateOptions();
+  $('dateFilter').value = '';
+  $('stateFilter').value = '';
+  $('search').value = '';
+  render();
+};
+$('selectAllBtn').onclick = () => {
+  const allSel = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
+  if (allSel) visibleIds.forEach(id => selectedIds.delete(id));
+  else visibleIds.forEach(id => selectedIds.add(id));
+  render();
+};
+$('batchDeleteBtn').onclick = () => deleteAssets(catalog.items.filter(i => selectedIds.has(i.id)));
+$('scanBtn').onclick = async () => {
+  $('status').textContent = '正在扫描目录并排队 GPU 字级语音转写…';
+  await req('/scan', {});
+  await load();
+  $('status').textContent = '';
+};
+const BUILTIN_STORES = ['高新店', '经四路店', '万象城店'];
+let blUpMode = 'single';
+
+function allBloggerStores() {
+  const out = [...BUILTIN_STORES];
+  for (const s of (catalog.stores || [])) if (s && !out.includes(s)) out.push(s);
+  return out;
+}
+function todayShortDate() {
+  const d = new Date();
+  return `${d.getMonth() + 1}.${d.getDate()}`;
+}
+function readBlStore() {
+  return ($('upStoreSel').value === '__new__' ? $('upStoreNew').value : $('upStoreSel').value).trim();
+}
+function readBlDate() {
+  return ($('upDateSel').value === '__new__' ? $('upDateNew').value : $('upDateSel').value).trim();
+}
+function updateBlUploadPreview() {
+  const st = readBlStore(), dt = readBlDate();
+  const box = $('upPathPreview');
+  if (!st || !dt) {
+    box.className = 'bl-path-box warn';
+    box.textContent = !st ? '待补全：请选择或输入门店' : '待补全：请选择或输入拍摄日期（如 12.16）';
+  } else {
+    box.className = 'bl-path-box';
+    box.textContent = `归档目录：${st} / ${dt}`;
+  }
+}
+function syncBlDateOptions(preferredDate) {
+  const st = readBlStore();
+  const today = todayShortDate();
+  const storeDates = [...new Set(catalog.items.filter(i => i.store === st).map(i => i.shoot_date).filter(Boolean))];
+  const list = [];
+  if (!storeDates.includes(today)) list.push({value: today, label: `${today}（今天）`});
+  for (const d of storeDates) list.push({value: d, label: d === today ? `${d}（今天）` : d});
+  const sel = $('upDateSel'), wrap = $('upDateNewWrap'), inp = $('upDateNew');
+  sel.replaceChildren(
+    ...list.map(o => new Option(o.label, o.value)),
+    new Option('＋ 输入其他日期…', '__new__')
+  );
+  const target = preferredDate || today;
+  if (list.some(o => o.value === target)) {
+    sel.value = target; wrap.hidden = true; inp.value = '';
+  } else if (target) {
+    sel.value = '__new__'; wrap.hidden = false; inp.value = target;
+  } else {
+    sel.value = list[0]?.value || '__new__';
+    wrap.hidden = sel.value !== '__new__';
+  }
+  updateBlUploadPreview();
+}
+function syncBlStoreOptions(preferredStore, preferredDate) {
+  const stores = allBloggerStores();
+  const sel = $('upStoreSel'), wrap = $('upStoreNewWrap'), inp = $('upStoreNew');
+  sel.replaceChildren(...stores.map(s => new Option(s, s)), new Option('＋ 新建门店…', '__new__'));
+  const target = preferredStore || stores[0] || '高新店';
+  if (stores.includes(target)) {
+    sel.value = target; wrap.hidden = true; inp.value = '';
+  } else {
+    sel.value = '__new__'; wrap.hidden = false; inp.value = target;
+  }
+  syncBlDateOptions(preferredDate);
+}
+function syncBlUpModeUI() {
+  document.querySelectorAll('[data-blmode]').forEach(b => b.classList.toggle('active', b.dataset.blmode === blUpMode));
+  $('blUpSingleWrap').hidden = blUpMode !== 'single';
+  $('blUpFolderWrap').hidden = blUpMode !== 'folder';
+}
+document.querySelectorAll('[data-blmode]').forEach(b => b.onclick = () => {
+  blUpMode = b.dataset.blmode;
+  $('upProgress').textContent = '';
+  syncBlUpModeUI();
+});
+$('upStoreSel').onchange = () => {
+  const isNew = $('upStoreSel').value === '__new__';
+  $('upStoreNewWrap').hidden = !isNew;
+  if (isNew) $('upStoreNew').focus();
+  syncBlDateOptions(readBlDate() || todayShortDate());
+};
+$('upStoreNew').oninput = updateBlUploadPreview;
+$('upDateSel').onchange = () => {
+  const isNew = $('upDateSel').value === '__new__';
+  $('upDateNewWrap').hidden = !isNew;
+  if (isNew) $('upDateNew').focus();
+  updateBlUploadPreview();
+};
+$('upDateNew').oninput = updateBlUploadPreview;
+$('upFiles').onchange = () => {
+  const valid = [...$('upFiles').files].filter(f => /\.(mov|mp4|m4v|mkv|webm)$/i.test(f.name));
+  $('upFilesHint').textContent = valid.length ? `已选择 ${valid.length} 个视频：${valid.map(f => f.name).join('、')}` : '';
+};
+$('upDropZone').ondragover = e => { e.preventDefault(); $('upDropZone').classList.add('drag'); };
+$('upDropZone').ondragleave = () => $('upDropZone').classList.remove('drag');
+$('upDropZone').ondrop = e => {
+  e.preventDefault(); $('upDropZone').classList.remove('drag');
+  if (e.dataTransfer?.files?.length) { $('upFiles').files = e.dataTransfer.files; $('upFiles').onchange(); }
+};
+
+$('addBtn').onclick = () => {
+  syncBlStoreOptions($('storeFilter').value || allBloggerStores()[0], $('dateFilter').value || todayShortDate());
+  syncBlUpModeUI();
+  $('upFiles').value = '';
+  $('upFilesHint').textContent = '';
+  $('upProgress').textContent = '';
+  $('upProgress').style.color = '#157347';
+  $('uploadDlg').showModal();
+};
+$('retranscribeBtn').onclick = async () => {
+  if (!activeAsset) return;
+  await req('/transcribe', {id: activeAsset.id, force: true});
+  $('detailDlg').close();
+  UI.toast('已重新加入 GPU 字级转写队列');
+  await load();
+};
+$('openExplainerBtn').onclick = () => {
+  if (activeAsset) openDateBatch(activeAsset.store, activeAsset.shoot_date, activeAsset._batchProjectId);
+};
+$('detailDlg').onclose = () => { const v = $('detailVideo'); v.pause(); v.removeAttribute('src'); v.load(); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+async function doUpload(isFolder) {
+  const setProg = (msg, isErr = false) => {
+    $('upProgress').style.color = isErr ? '#b42318' : '#157347';
+    $('upProgress').textContent = msg;
+  };
+  let chosenStore = '', chosenDate = '';
+  if (!isFolder) {
+    chosenStore = readBlStore();
+    chosenDate = readBlDate();
+    if (!chosenStore) { setProg('请选择或输入门店名称', true); return; }
+    if (!chosenDate) { setProg('请选择或输入拍摄日期（如 12.16）', true); return; }
+  }
+  const input = isFolder ? $('upFolder') : $('upFiles');
+  const rawFiles = [...input.files].filter(f => /\.(mov|mp4|m4v|mkv|webm)$/i.test(f.name));
+  const files = rawFiles.filter(f => {
+    const rp = (f.webkitRelativePath || '').replace(/\\/g, '/');
+    return !rp.split('/').some(p => /^示例|^example|^\./i.test(p.trim()));
+  });
+  if (!files.length) { setProg('请先选择要导入的视频文件（示例空目录会自动忽略）', true); return; }
+  $('doUploadFiles').disabled = $('doUploadFolder').disabled = true;
+  let ok = 0, skipped = 0;
+  const errs = [];
+  const knownStores = allBloggerStores();
+  try {
+    for (let idx = 0; idx < files.length; idx++) {
+      const f = files[idx];
+      let rel = `${chosenStore}/${chosenDate}/${f.name}`;
+      if (isFolder && f.webkitRelativePath) {
+        const parts = f.webkitRelativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+        const si = parts.findIndex(p => knownStores.includes(p));
+        if (si >= 0 && parts.length - si >= 3) rel = parts.slice(si).join('/');
+        else if (parts.length >= 3) rel = parts.slice(-3).join('/');
+      }
+      setProg(`正在导入 (${idx + 1}/${files.length})：${f.name}…`);
+      const res = await fetch(API + '/upload?path=' + encodeURIComponent(rel), {method: 'POST', body: f});
+      const payload = await res.json();
+      if (res.ok) {
+        if (payload.skipped) skipped++; else ok++;
+      } else {
+        errs.push(`${f.name}: ${payload.error}`);
+      }
+    }
+    input.value = '';
+    if (!isFolder) $('upFilesHint').textContent = '';
+    await load();
+    if (!isFolder) syncBlStoreOptions(chosenStore, chosenDate);
+    setProg(`成功导入 ${ok} 条${skipped ? `（跳过示例模板 ${skipped} 条）` : ''}${errs.length ? '；失败：' + errs.join('，') : '，已自动启动 GPU 字级转写。'}`, errs.length > 0 && ok === 0);
+  } catch (e) { setProg(e.message, true); }
+  finally { $('doUploadFiles').disabled = $('doUploadFolder').disabled = false; }
+}
+$('doUploadFiles').onclick = () => doUpload(false);
+$('doUploadFolder').onclick = () => doUpload(true);
+
+load();
+</script>
+</body>
+</html>

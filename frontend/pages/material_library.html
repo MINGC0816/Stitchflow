@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>整合素材库 · Stitchflow</title><link rel="stylesheet" href="/ui.css?v=bal20261217"><link rel="stylesheet" href="/material_library.css?v=matv7"></head>
+<body class="ml-page"><div class="app-shell"><aside class="sidebar" id="app-sidebar"></aside><main class="workspace"><header class="topbar"><div class="breadcrumbs" id="breadcrumbs">整合素材库</div></header><div class="content">
+<div class="page-intro"><div><h1>整合素材库</h1><p class="desktop-page-help">按文件夹阶段（配货 / 桌面整理 / 打包发货）与衣物标签检索素材，并核对「同一款式的配货与桌面整理」是否配对正确。</p></div><div class="page-actions"><a class="page-link" href="/material-integration">素材整合</a><button id="ml-rebuild">重新配对</button><button id="ml-understand" title="对当前店铺尚未视觉理解的素材自动识别阶段、衣物特征、精华动作区间与现场原声">一键视觉理解</button><button class="primary" id="ml-add">＋ 导入素材</button></div></div>
+<div aria-live="polite" class="ml-status" id="ml-status" role="status"></div>
+
+<section class="card">
+<div class="toolbar"><b style="font-size:17px">素材检索</b><div class="spacer"></div><span class="muted" id="ml-count"></span></div>
+<div class="filters"><select id="ml-store" aria-label="店铺"><option value="gaoxin">高新店</option><option value="jingsilu" selected>经四路店</option><option value="wanxiangcheng">万象城店</option></select>
+<select id="ml-stage" aria-label="阶段"><option value="">全部阶段</option></select>
+<select id="ml-date" aria-label="拍摄日期"><option value="">全部日期</option></select>
+<select id="ml-garment" aria-label="衣物"><option value="">全部衣物</option></select>
+<input id="ml-q" placeholder="搜索素材名称" aria-label="搜索素材名称" style="width:200px">
+<button class="primary" id="ml-query">查询</button>
+<button id="ml-reset">重置</button>
+<button type="button" id="ml-select-all">全选当前</button>
+<button type="button" id="ml-batch-delete" class="ml-danger-btn" hidden>批量删除</button>
+</div>
+<div class="ml-grid-wrap"><div class="ml-grid" id="ml-grid"></div></div>
+<div class="pagination" id="ml-pagination"></div>
+</section>
+
+<section class="card">
+<div class="toolbar"><b style="font-size:17px">款式配对</b><div class="spacer"></div><span class="muted">同一拍摄日内，配货与桌面整理按套装及衣物标签配对；待确认的可人工指定</span></div>
+<div class="ml-pairs" id="ml-pairs"></div>
+</section>
+</div></main></div>
+
+<dialog id="ml-upload-dlg" class="ml-upload-dlg">
+  <div class="ml-up-head"><h2>导入整合素材</h2><div class="spacer"></div><button type="button" id="ml-up-close">关闭</button></div>
+  <div class="ml-up-tabs" role="tablist">
+    <button type="button" class="ml-up-tab active" data-mlmode="single">单阶段快传</button>
+    <button type="button" class="ml-up-tab" data-mlmode="matrix">整单多阶段上传</button>
+    <button type="button" class="ml-up-tab" data-mlmode="folder">按文件夹整批导入</button>
+  </div>
+
+  <div id="ml-up-structured">
+    <div class="ml-up-grid">
+      <div class="ml-field-lbl">门店（下拉选择三家门店或新建）
+        <select id="ml-up-store-sel"></select>
+        <div id="ml-up-store-new-wrap" hidden><input id="ml-up-store-new" placeholder="输入新门店，如：和谐广场店"></div>
+      </div>
+      <div class="ml-field-lbl">拍摄日期（可选已有日期或新建）
+        <select id="ml-up-date-sel"></select>
+        <div id="ml-up-date-new-wrap" hidden><input id="ml-up-date-new" type="date"></div>
+      </div>
+    </div>
+
+    <div id="ml-up-single-section" style="margin-top:10px">
+      <div class="ml-field-lbl">所属套装（固定选项，防止命名混乱）</div>
+      <div class="ml-pill-group" id="ml-up-outfit-pills"></div>
+      <div class="ml-field-lbl" style="margin-top:10px">拍摄阶段（必选，固定三个阶段，不可自定义）</div>
+      <div class="ml-pill-group" id="ml-up-stage-pills"></div>
+
+      <div class="ml-path-box" id="ml-up-path-preview"></div>
+      <div class="ml-file-drop" id="ml-up-drop">
+        <div style="font-size:13px;font-weight:500;color:#18181B;margin-bottom:6px">选择或拖拽该阶段的第一视角视频（支持多选 .mov / .mp4 / .m4v / .mkv / .webm）</div>
+        <input id="ml-up-files" type="file" multiple accept=".mov,.mp4,.m4v,.mkv,.webm" style="max-width:360px">
+        <div id="ml-up-files-hint" style="font-size:12px;color:#71717A;margin-top:5px"></div>
+      </div>
+      <div class="ml-up-foot">
+        <label class="ml-check-lbl"><input type="checkbox" id="ml-up-auto-u" checked> 导入后自动执行视觉理解与同款配对</label>
+        <div class="spacer"></div>
+        <button type="button" class="primary" id="ml-do-upload-single">导入所选视频</button>
+      </div>
+    </div>
+
+    <div id="ml-up-matrix-section" hidden style="margin-top:10px">
+      <div class="ml-up-head" style="margin-bottom:4px">
+        <span style="font-size:12px;color:#71717A">为当日每套衣服的 3 个固定阶段（配货 / 桌面整理 / 打包发货）选入或拖入视频，未拍的留空即可：</span>
+        <div class="spacer"></div>
+        <button type="button" id="ml-add-matrix-outfit">＋ 增加第三套</button>
+      </div>
+      <div id="ml-matrix-cards"></div>
+      <div class="ml-up-foot" style="margin-top:10px">
+        <label class="ml-check-lbl"><input type="checkbox" id="ml-up-matrix-auto-u" checked> 导入后自动执行视觉理解与同款配对</label>
+        <span id="ml-matrix-summary" style="font-size:12.5px;font-weight:600;color:#18181B;margin-left:10px">当前共选 0 个视频</span>
+        <div class="spacer"></div>
+        <button type="button" id="ml-clear-matrix">清空已选</button>
+        <button type="button" class="primary" id="ml-do-upload-matrix">一键上传整单素材</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ml-up-folder-wrap" hidden>
+    <p style="font-size:13px;color:#3F3F46;margin:4px 0 8px">若门店已按桌面「素材整合库」模板整理好本地文件夹，可直接选择整个<strong>门店文件夹</strong>或<strong>日期文件夹</strong>整批导入：</p>
+    <div class="ml-path-box" style="font-family:inherit;line-height:1.7">
+      标准模板：<code>门店 / 2026-12-16 / 第一套（第二套…） / 01_配货 | 02_桌面整理 | 03_打包发货 / 视频.mov</code><br>
+      <span style="font-size:11.5px;color:#71717A">若所选文件夹不含门店层级，将归入当前页面选中的门店。</span>
+    </div>
+    <input type="file" id="ml-up-folder" multiple webkitdirectory directory style="margin:8px 0">
+    <div class="ml-up-foot">
+      <label class="ml-check-lbl"><input type="checkbox" id="ml-up-folder-auto-u" checked> 导入后自动执行视觉理解与同款配对</label>
+      <div class="spacer"></div>
+      <button type="button" class="primary" id="ml-do-upload-folder">按文件夹结构整批导入</button>
+    </div>
+  </div>
+
+  <p id="ml-up-progress" role="status" style="margin:10px 0 0;font-size:12.5px;font-weight:500;color:#157347"></p>
+</dialog>
+
+<script src="/ui-common.js?v=bal20261217"></script><script src="/material_library.js?v=matv3"></script></body></html>

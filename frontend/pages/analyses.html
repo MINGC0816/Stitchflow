@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>文案分析 · Stitchflow</title>
+  <link rel="stylesheet" href="/ui.css?v=bal20261217">
+  <link rel="stylesheet" href="/analysis-ui.css?v=wide1">
+  <link rel="stylesheet" href="/analysis-fields-ui.css?v=wide1">
+  <link rel="stylesheet" href="/analysis-settings-ui.css?v=wide1">
+  <link rel="stylesheet" href="/analysis-tasks-ui.css?v=wide1">
+  <link rel="stylesheet" href="/creation-knowledge.css?v=wide1">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs" id="breadcrumbs">文案分析</div>
+        
+      </header>
+
+      <div class="content knowledge-workspace">
+        <div class="knowledge-page-head">
+          <h1>知识卡</h1>
+          <div class="knowledge-toolbar" aria-label="分析工具">
+            <div class="knowledge-settings" role="group" aria-label="分析配置">
+              <button type="button" id="analysis-fields">字段管理</button>
+              <button type="button" id="analysis-relations">关联类型</button>
+              <button type="button" id="analysis-content-functions">内容功能</button>
+            </div>
+            <button type="button" id="creation-knowledge">创作知识</button>
+            <button type="button" id="analysis-tasks" class="knowledge-tasks-button">
+              <span class="knowledge-task-icon" aria-hidden="true"></span>分析任务
+              <span id="analysis-task-count" class="knowledge-task-count" hidden></span>
+            </button>
+          </div>
+        </div>
+
+        <section class="knowledge-results" aria-label="知识卡列表">
+          <form class="knowledge-filters" id="analysis-filters">
+            <label class="knowledge-search">
+              <span aria-hidden="true" class="knowledge-search-icon"></span>
+              <input id="analysis-title" type="search" aria-label="搜索知识卡标题" placeholder="搜索文案标题">
+            </label>
+            <select id="analysis-source" aria-label="来源">
+              <option value="">全部来源</option>
+              <option value="transcript">视频口播</option>
+              <option value="test_json">测试样本</option>
+            </select>
+            <button id="analysis-query" type="submit" class="primary">搜索</button>
+            <button id="analysis-reset" type="reset" class="knowledge-text-button" hidden>清空筛选</button>
+            <div class="knowledge-filter-spacer"></div>
+            <span id="analysis-count" class="knowledge-list-count" aria-live="polite" hidden></span>
+            <button id="analysis-refresh" type="button" class="knowledge-refresh" title="刷新知识卡">
+              <span aria-hidden="true">↻</span> 刷新
+            </button>
+          </form>
+
+          <div id="analysis-state" class="knowledge-state" role="status">
+            <span class="knowledge-spinner" aria-hidden="true"></span>正在读取知识卡…
+          </div>
+
+          <div id="analysis-entries" hidden>
+            <table class="knowledge-table">
+              <thead>
+                <tr><th scope="col">文案</th><th scope="col">内容与人群</th><th scope="col">拆解</th><th scope="col">分析时间</th><th scope="col">操作</th></tr>
+              </thead>
+              <tbody id="analysis-body"></tbody>
+            </table>
+            <div id="analysis-pagination" class="pagination knowledge-pagination"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/ui-common.js?v=bal20261217"></script>
+<script src="/audience-analysis-ui.js"></script>
+  <script src="/analyses.js"></script>
+  <script src="/analysis-field-manager.js?v=20261124-lan-uuid1"></script>
+  <script src="/analysis-relations.js"></script>
+  <script src="/analysis-content.js"></script>
+  <script src="/analysis-tasks-ui.js"></script>
+  <script src="/creation-knowledge.js?v=paging6"></script>
+</body>
+</html>

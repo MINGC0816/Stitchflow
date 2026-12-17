@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- [DEPRECATED / 已废弃] 策略库管理页面，保留代码供未来复用；本次不改变运行行为。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>文案创作策略卡 · Stitchflow</title>
+  <link rel="stylesheet" href="/ui.css?v=bal20261217">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs" id="breadcrumbs">文案创作策略卡</div>
+        <div class="topright"><span class="avatar-small">运</span> 运营工作台</div>
+      </header>
+      <div class="content strategy-browser-page">
+        <div class="page-intro">
+          <div>
+            <h1>文案创作策略卡</h1>
+            <p>按主要策略分类管理创作方法，快速定位、查看和维护策略卡。</p>
+          </div>
+          <div class="page-actions">
+            <button id="strategy-back" type="button" class="ui-back-btn" onclick="UI.goBack('/analyses')">← 返回上一步</button>
+            <button id="strategy-tasks">策略任务</button>
+            <button id="strategy-rebuild">字段与用途</button>
+            <button id="strategy-initialize" class="primary">从知识卡归纳策略</button>
+          </div>
+        </div>
+        <section class="strategy-browser" aria-label="策略卡分类管理">
+          <aside class="strategy-browser-sidebar" aria-label="主要策略分类">
+            <div class="strategy-sidebar-head">
+              <b>策略分类</b>
+              <span>按主要策略查看</span>
+            </div>
+            <div class="strategy-search-row">
+              <input id="strategy-keyword" type="search" placeholder="搜索策略名称或创作逻辑" aria-label="查询策略卡">
+              <button id="strategy-query" class="primary">查询</button>
+            </div>
+            <nav id="strategy-category-nav" class="strategy-category-nav" aria-label="主要策略分类列表"></nav>
+          </aside>
+          <div class="strategy-browser-main">
+            <div class="strategy-result-head">
+              <div>
+                <h2 id="strategy-current-title">全部策略</h2>
+                <p id="strategy-current-count">正在加载策略卡…</p>
+              </div>
+              <span class="strategy-page-size">每页 4 张</span>
+            </div>
+            <div class="strategy-filter-row">
+              <select id="strategy-status" aria-label="筛选策略状态">
+                <option value="">全部状态</option>
+                <option value="active">已启用</option>
+                <option value="disabled">已禁用</option>
+                <option value="review">待审核</option>
+                <option value="archived">已归档</option>
+              </select>
+              <select id="strategy-category" aria-label="筛选适用品类"><option value="">全部品类</option></select>
+              <select id="strategy-audience" aria-label="筛选适用人群"><option value="">全部人群</option></select>
+              <select id="strategy-need" aria-label="筛选适用诉求"><option value="">全部诉求</option></select>
+              <button id="strategy-reset">重置</button>
+              <button id="strategy-refresh">刷新</button>
+            </div>
+            <div id="strategy-card-list" class="strategy-card-list" aria-live="polite"></div>
+            <div id="strategy-pagination" class="strategy-pagination"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/ui-common.js?v=bal20261217"></script>
+<script src="/audience-analysis-ui.js"></script>
+  <script src="/common-compose.js"></script>
+  <script src="/common-strategies.js"></script>
+</body>
+</html>

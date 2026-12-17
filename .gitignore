@@ -1,0 +1,84 @@
+# Local credentials, API keys, cookies, and machine-specific config
+.env
+.env.*
+!.env.example
+model.local.json
+*secret*
+*credential*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Application runtime data, media materials, installed dependencies, and model weights
+/data/
+/material/
+/deps/
+/search_deps/
+/models/
+/backups/
+.venv/
+venv/
+node_modules/
+
+# Python and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Databases and SQLite sidecars
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Runtime files, backups, and generated packages
+*.log
+*.tmp
+*.bak
+*.bak-*
+*.orig
+*.part
+%{http_code}n
+/build/
+/dist/
+/creative-v2-delivery/
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+
+# Downloaded or generated video, audio, and model weights
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Historical delivery archives
+/archives/

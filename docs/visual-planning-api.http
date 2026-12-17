@@ -1,0 +1,66 @@
+@base = http://192.168.0.109:8788
+@project_id = REPLACE_PROJECT_ID
+@asset_id = REPLACE_ASSET_ID
+@plan_id = REPLACE_PLAN_ID
+@analysis_id = REPLACE_ANALYSIS_ID
+@export_id = REPLACE_EXPORT_ID
+
+### Production scope. Use asset IDs from this result, not arbitrary paths.
+GET {{base}}/api/production/assets?page_size=100
+
+### Only analyzed Raw assets, with clip counts and library-wide status totals.
+GET {{base}}/api/production/assets?visual_status=done&page_size=100
+
+### Index selected production assets. Successful windows are reused on retry.
+POST {{base}}/api/production/visual-runs
+Content-Type: application/json
+
+{"asset_ids":["{{asset_id}}"]}
+
+### Poll the actual indexing task.
+GET {{base}}/api/production/visual-runs/{{analysis_id}}
+
+### Real source intervals and their semantic content.
+GET {{base}}/api/production/assets/{{asset_id}}/clips
+
+### Create a project. The response supplies project_id and revision.
+POST {{base}}/api/video-projects
+Content-Type: application/json
+
+{"name":"API画面方案","script":"我们愿意把细节慢慢展示清楚，也把选择的时间留给你。"}
+
+### Generate a persistent proposal. Reuse the same request_id for a network retry.
+POST {{base}}/api/video-projects/{{project_id}}/visual-plans
+Content-Type: application/json
+
+{"request_id":"unique_generate_request_001","expected_revision":1,"brief":"自然、简洁，保留缺少的核心画面。","asset_ids":["{{asset_id}}"],"use_references":true}
+
+### Histories and results are available after page refresh or service restart.
+GET {{base}}/api/video-projects/{{project_id}}/visual-plans
+
+### Poll until done or failed. result.items includes actual ranges and alternatives.
+GET {{base}}/api/video-projects/{{project_id}}/visual-plans/{{plan_id}}
+
+### Retry a failed/interrupted proposal with an unchanged project revision.
+POST {{base}}/api/video-projects/{{project_id}}/visual-plans/{{plan_id}}/retry
+Content-Type: application/json
+
+{}
+
+### Adopt into empty positions only. A changed revision returns HTTP 409.
+POST {{base}}/api/video-projects/{{project_id}}/visual-plans/{{plan_id}}/apply
+Content-Type: application/json
+
+{"request_id":"unique_adoption_request_001","expected_revision":1}
+
+### Inspect the returned project revision before export.
+GET {{base}}/api/video-projects/{{project_id}}/export-check
+
+### Export the adopted saved revision (use the actual revision returned by adoption).
+POST {{base}}/api/video-projects/{{project_id}}/exports
+Content-Type: application/json
+
+{"revision":2}
+
+### Poll the render, then use download_url from the done result.
+GET {{base}}/api/video-projects/{{project_id}}/exports/{{export_id}}

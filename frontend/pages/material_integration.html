@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>素材整合 · Stitchflow</title><link rel="stylesheet" href="/ui.css?v=bal20261217"><link rel="stylesheet" href="/material-integration.css?v=matv8"></head>
+<body class="mi-page"><div class="app-shell"><aside class="sidebar" id="app-sidebar"></aside><main class="workspace"><header class="topbar"><div class="breadcrumbs" id="breadcrumbs">素材整合</div></header><div class="content">
+<div class="page-intro"><div><h1>素材整合</h1></div><div class="page-actions"><a class="page-link" href="/material-library">整合素材库</a><button id="mi-styles-btn" type="button" title="查看和学习 Laisen 韩国女装等对标账号的剪辑逻辑模板">对标剪辑风格</button><button id="mi-refresh">刷新</button><button class="primary" id="mi-create">生成整合方案</button></div></div>
+<div aria-live="polite" class="mi-status" id="mi-status" role="status"></div>
+
+<section class="card mi-setup" id="mi-setup" hidden><div class="toolbar"><button id="mi-cancel-setup" type="button" class="mi-back-btn">← 返回列表</button><b style="font-size:17px">整合设置</b><div class="spacer"></div></div>
+<div class="mi-form">
+<label class="mi-field"><span>店铺</span><select id="mi-store"></select></label><label class="mi-field"><span>拍摄日期</span><select id="mi-date" required></select></label>
+<label class="mi-field"><span>目标时长</span><select id="mi-target"><option value="60000">1 分钟</option><option value="120000" selected>2 分钟</option><option value="180000">3 分钟</option><option value="240000">4 分钟</option></select></label>
+<label class="mi-field"><span>单镜头时长</span><select id="mi-shot"><option value="3000">3 秒</option><option value="6000" selected>6 秒</option><option value="9000">9 秒</option></select></label>
+<label class="mi-field"><span>画幅</span><select id="mi-aspect"><option value="9:16" selected>9:16 竖屏</option><option value="16:9">16:9 横屏</option></select></label>
+<label class="mi-field"><span>剪辑结构</span><select id="mi-layout"><option value="three_stage" selected>三段式（配货 → 整理叠衣 → 打包）</option><option value="laisen_interleaved">Laisen 多轮穿插节奏</option></select></label><label class="mi-field mi-field-wide"><span>对标剪辑风格</span><select id="mi-style-template"><option value="">Laisen韩国女装（默认）</option></select></label>
+</div>
+<div class="mi-toggles"><label><input type="checkbox" id="mi-use-highlights" checked> 启用整合素材库视觉精华截取（自动去摆拍、对齐原声完整句）</label><label><input type="checkbox" id="mi-bgm-enabled" checked> 保留现场原声 + 混入轻背景音乐（说话时自动轻压 BGM）</label><label><input type="checkbox" id="mi-verification-draft"> 生成同款核对预览（仅配货和整理，用于补拍打包前核对）</label></div>
+</section>
+
+<section class="card mi-plan" id="mi-plan" hidden>
+<div class="mi-plan-actions"><button id="mi-back-list" type="button" class="mi-back-btn">← 返回列表</button><button id="mi-cover-btn" type="button">设置封面</button><button id="mi-edit" type="button">剪辑镜头</button><label>成片倍速 <select id="mi-speed"><option value="" disabled>混合倍速</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><button id="mi-save-speed" type="button">另存倍速方案</button><a class="page-link" id="mi-jianying" target="_blank" rel="noopener">导出到剪映</a><button class="primary" id="mi-export">生成原声成片</button><span class="muted" id="mi-export-state"></span><a class="page-link" id="mi-download" hidden download>下载成片</a></div>
+<div class="vp-panel-head"><h2 id="mi-plan-title">整合方案</h2><span class="muted" id="mi-plan-meta"></span></div>
+<p id="mi-pov-note" class="note" hidden>此历史方案尚未通过同批次同款核验，仅可查看。</p><div class="mi-stage-bar" id="mi-stage-bar"></div>
+<div class="mi-workspace">
+  <aside class="mi-monitor-card">
+    <h3 id="mi-monitor-title">成片预览</h3>
+    <div id="mi-plan-grid"><div class="mi-now" id="mi-now"></div>
+    <div class="mi-player-shell"><video id="mi-player" controls preload="metadata" playsinline></video><img id="mi-cover-overlay" class="mi-cover-overlay" alt="首帧封面预览" hidden><div id="mi-player-caption" class="mi-player-caption" hidden></div><div class="mi-player-wait" id="mi-player-wait" hidden>预览正在生成，请稍候…</div></div>
+<div class="mi-player-controls"><button id="mi-play-all">从头播放</button><button id="mi-captions" type="button" aria-pressed="true">字幕</button><span class="muted" id="mi-play-state"></span><span class="muted" id="mi-caption-state" aria-live="polite"></span></div>
+<div class="mi-cover-sub-bar" id="mi-cover-sub-bar">
+  <button type="button" class="mi-cover-thumb-btn" id="mi-cover-thumb-btn" title="点击自定义视频封面">
+    <img id="mi-cover-thumb" alt="视频封面">
+    <span>编辑封面</span>
+  </button>
+  <div class="mi-sub-style-controls">
+    <label><span>字幕字体</span><select id="mi-sub-font"></select></label>
+    <div class="mi-sub-style-row">
+      <label class="mi-sub-size-wrap"><span>字号 <b id="mi-sub-size-val">72</b></span><input id="mi-sub-size" type="range" min="36" max="110" step="2" value="72"></label>
+      <label class="mi-sub-color-wrap"><span>颜色</span><input id="mi-sub-color" type="color" value="#FFFFFF"></label>
+    </div>
+  </div>
+</div>
+</div>
+    <div id="mi-edit-monitor" hidden><section class="mi-edit-monitor">
+      <div class="mi-edit-screen"><video id="mi-edit-video" playsinline preload="metadata"></video><div id="mi-cut-caption" class="mi-cut-caption" hidden></div></div>
+      <div class="mi-editor-tools"><button id="mi-play-cut" type="button">试看当前镜头</button><span id="mi-source-position"></span></div>
+      <input id="mi-source-seek" type="range" aria-label="素材播放位置" step="1">
+    </section>
+</div>
+  </aside>
+  <div class="mi-workspace-right">
+    <section class="mi-track-card">
+      <div class="mi-editor-bar"><div><h3>全片画面</h3><p id="mi-edit-summary"></p></div>
+        <div class="mi-editor-tools mi-zoom"><span>缩放</span><button id="mi-zoom-out" aria-label="缩小时间轴">−</button><button id="mi-zoom-in" aria-label="放大时间轴">＋</button><button id="mi-zoom-fit">适应全片</button></div>
+      </div>
+      <div id="mi-editor" hidden aria-label="镜头剪辑"><div class="mi-editor-tools"><button id="mi-undo" type="button">撤销</button><button id="mi-redo" type="button">重做</button><button id="mi-cancel-edit" type="button">← 退出剪辑</button><button class="primary" id="mi-save-edit" type="button">另存剪辑版</button></div></div>
+      <input id="mi-playhead" class="mi-playhead" type="range" min="0" value="0" step="1" aria-label="成片播放位置">
+      <div class="mi-track-grid">
+        <div class="mi-track-labels"><span></span><span>字幕</span><span>画面</span></div>
+        <div class="mi-track-scroll" id="mi-track-scroll">
+          <div class="mi-track-inner" id="mi-track-inner">
+            <div class="mi-ruler" id="mi-ruler"></div>
+            <div class="mi-subtitle-track" id="mi-subtitle-track"></div>
+            <ol class="mi-timeline" id="mi-timeline"></ol>
+            <i class="mi-track-cursor" id="mi-track-cursor" aria-hidden="true"></i>
+          </div>
+        </div>
+      </div>
+          <section class="mi-inspector" id="mi-inspector" hidden>
+      <h3 id="mi-edit-shot-name">当前镜头</h3>
+      <p id="mi-edit-shot-meta"></p>
+      <div class="mi-cut-fields">
+        <label>入点（秒）<input id="mi-cut-in" type="number" step="0.001"></label>
+        <label>出点（秒）<input id="mi-cut-out" type="number" step="0.001"></label>
+        <label>镜头倍速<select id="mi-cut-speed"></select></label>
+      </div>
+      <div class="mi-editor-tools"><button id="mi-cut-apply" type="button">应用截取与倍速</button><button id="mi-cut-split" type="button">在播放位置拆分</button></div>
+      <div class="mi-editor-tools mi-order-tools"><button id="mi-cut-earlier" type="button">前移</button><button id="mi-cut-later" type="button">后移</button><button id="mi-cut-delete" type="button">删除镜头</button></div>
+      <p id="mi-edit-message" role="status"></p>
+    </section>
+
+    </section>
+    <section class="mi-track-card mi-caption-card">
+      <div class="mi-editor-bar"><h3>原声字幕导航</h3><span class="muted" id="mi-nav-count"></span></div>
+      <div id="mi-caption-nav" class="mi-caption-nav"></div>
+    </section>
+  </div>
+</div>
+
+</section>
+
+<section class="card" id="mi-list-card"><div class="toolbar"><b style="font-size:17px">整合记录</b><div class="spacer"></div><span class="muted" id="mi-count"></span></div>
+<div class="table-wrap"><table><thead><tr><th>方案 / 店铺</th><th>阶段</th><th>造型配对</th><th>时长</th><th>创建时间</th><th>成片</th><th>操作</th></tr></thead><tbody id="mi-rows"><tr><td class="empty" colspan="7">正在加载…</td></tr></tbody></table></div>
+<div class="pagination" id="mi-pages"></div></section>
+</div></main></div><script src="/ui-common.js?v=bal20261217"></script><script src="/video-cover.js?v=mi2"></script><script src="/material-integration.js?v=matv8"></script></body></html>
