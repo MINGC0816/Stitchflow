@@ -38,6 +38,16 @@ class Captions:
             row = db.execute('SELECT * FROM material_transcripts WHERE asset_id=?', (asset_id,)).fetchone()
         return dict(row) if row else None
 
+    def cached_transcript(self, asset_id):
+        """Return cached transcript JSON without invoking ASR; None on cache miss."""
+        cached = self._row(asset_id)
+        if not cached:
+            return None
+        try:
+            return json.loads(cached['body'])
+        except Exception:
+            return None
+
     def transcript(self, asset_id, stage=None):
         """Whole-file transcript for one asset, cached by fingerprint + size."""
         asset = self.service.asset(asset_id)
@@ -48,8 +58,12 @@ class Captions:
         source = self.service.path(asset['path'])
         with tempfile.TemporaryDirectory(prefix='asr-') as tmp:
             wav = Path(tmp) / 'a.wav'
+            from app.video.video_material_integration import _decodable_audio_map
+            amap = _decodable_audio_map(source)
+            if not amap:
+                raise QwenASRError('素材没有可解码的音频轨')
             run([binary('ffmpeg'), '-v', 'error', '-y', '-i', str(source),
-                 '-vn', '-ac', '1', '-ar', str(SAMPLE_RATE), '-c:a', 'pcm_s16le', str(wav)], 900)
+                 '-map', amap, '-vn', '-ac', '1', '-ar', str(SAMPLE_RATE), '-c:a', 'pcm_s16le', str(wav)], 900)
             if wav.stat().st_size <= 44:
                 raise QwenASRError('素材没有可识别的声音')
             client = client_for(self.root.parent.parent)
@@ -101,8 +115,10 @@ class Captions:
                 start, end = max(row['start_ms'], lower), min(row['end_ms'], upper)
                 if end - start < 200:
                     continue
-                tl_start = shot['start_ms'] + round((start - lower) / rate)
-                tl_end = min(shot['end_ms'], shot['start_ms'] + round((end - lower) / rate))
+                s_tl = shot.get('start_ms', shot.get('timeline_start_ms', 0))
+                e_tl = shot.get('end_ms', shot.get('timeline_end_ms', s_tl + shot.get('duration_ms', 0)))
+                tl_start = s_tl + round((start - lower) / rate)
+                tl_end = min(e_tl, s_tl + round((end - lower) / rate))
                 seg_units = []
                 if raw_units:
                     for u in raw_units:
@@ -110,8 +126,8 @@ class Captions:
                             continue
                         us = max(start, u['start_ms'])
                         ue = min(end, u['end_ms'])
-                        tus = max(tl_start, min(tl_end, shot['start_ms'] + round((us - lower) / rate)))
-                        tue = max(tus, min(tl_end, shot['start_ms'] + round((ue - lower) / rate)))
+                        tus = max(tl_start, min(tl_end, s_tl + round((us - lower) / rate)))
+                        tue = max(tus, min(tl_end, s_tl + round((ue - lower) / rate)))
                         seg_units.append(dict(text=u['text'], start_ms=tus, end_ms=tue))
                 cues.append(dict(start_ms=tl_start, end_ms=tl_end, text=row['text'], units=seg_units))
         cues.sort(key=lambda c: c['start_ms'])
@@ -126,13 +142,27 @@ class Captions:
         editorial = split_editorial_cues(merged) if merged else []
         if include_transitions:
             editorial.extend(self.transitions(shots, editorial))
-        editorial.sort(key=lambda c: c['start_ms'])
-        end_ms = shots[-1]['end_ms'] if shots else 0
-        return [dict(cue, end_ms=min(cue['end_ms'], end_ms))
-                for cue in editorial if cue['start_ms'] < end_ms], failures
+        editorial.sort(key=lambda c: (c['start_ms'], c['end_ms']))
+        end_ms = (shots[-1].get('end_ms', shots[-1].get('timeline_end_ms', 0))) if shots else 0
+        # 严格 20ms 非重叠保底，防止 libass 发生上下两行叠压跳位
+        clean = []
+        for cue in editorial:
+            cs = int(cue['start_ms'])
+            ce = min(int(cue['end_ms']), end_ms)
+            if cs >= end_ms or ce - cs < 120:
+                continue
+            if clean and cs < clean[-1]['end_ms'] + 20:
+                prev_end = min(clean[-1]['end_ms'], cs - 20)
+                if prev_end - clean[-1]['start_ms'] >= 160:
+                    clean[-1] = dict(clean[-1], end_ms=prev_end)
+                else:
+                    cs = clean[-1]['end_ms'] + 20
+            if ce - cs >= 120:
+                clean.append(dict(cue, start_ms=cs, end_ms=ce))
+        return clean, failures
 
     TRANSITIONS = {
-        'fold': '接下来看看这几件的上身效果',
+        'fold': '来看看桌面整理细节',
         'pack': '这几套今天就发走',
     }
 

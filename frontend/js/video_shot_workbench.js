@@ -13,7 +13,7 @@ function selection(option,asset){
  if(option.fingerprint===asset.fingerprint)copy.metadata.duration_ms=Math.max(copy.metadata.duration_ms||0,option.source_duration_ms||0);
  return {asset_id:asset.id,asset:copy,source_start_ms:option.source_start_ms,source_end_ms:option.source_end_ms,playback_rate:option.playback_rate??1,status:copy.status==='ready'?'ready':'missing'};
 }
-const COVER_HOLD_MS=450,COVER_SLIDE_MS=350,COVER_TOTAL_MS=COVER_HOLD_MS+COVER_SLIDE_MS;
+const COVER_HOLD_MS=100,COVER_SLIDE_MS=0,COVER_TOTAL_MS=COVER_HOLD_MS+COVER_SLIDE_MS;
 class Workbench{
  constructor(id){this.id=id;this.project=null;this.job=null;this.history=[];this.shots=[];this.view='saved';this.selected=null;this.position=0;this.player=null;this.busy=false;this.starting=false;this.choices={};this.assets=new Map();this.assetRequests=new Map();this.poll=null;this.loadToken=0;this.lastDetail=null;this.previewPlaying=false;this.previewState='';this.adoptRequest=null;this.matchRequest=null;this.focusedSentence=null;this.inspectorMode='paragraph';this.recOrder={};this.lastRecKey=null;this.zoom=1;this.filter='all';this.previewToken=0;this.clipPreview=null;this.captionVisible=true;this.previewClipId=null;this.decision=null;this.decisionSerial=0;this.coverActive=true;this.coverShowing=false;this.coverVersion=Date.now();this.lastCoverRev=null;}
  node(name){return this.root.querySelector('[data-sw="'+name+'"]');}
@@ -150,19 +150,13 @@ class Workbench{
  }
  updateCoverOverlay(v){
   const pos=v?v.position:this.position,playing=v?Boolean(v.playing):this.previewPlaying;
-  let visible=false,shiftPct=0;
-  if(!this.clipPreview&&!this.stickerMode&&pos<COVER_TOTAL_MS&&(playing||this.coverActive)){
-   visible=true;
-   const u=pos<=COVER_HOLD_MS?0:Math.min(1,(pos-COVER_HOLD_MS)/COVER_SLIDE_MS);
-   shiftPct=(u*u*(3-2*u))*100;
-  }
-  const show=visible&&shiftPct<99.5;
-  this.coverShowing=show&&shiftPct<35;
+  const show=!this.clipPreview&&!this.stickerMode&&pos<COVER_TOTAL_MS&&(playing||this.coverActive);
+  this.coverShowing=show;
   const ov=this.node('cover-overlay');
   if(ov){
    ov.hidden=!show;
    ov.style.opacity='1';
-   ov.style.transform=show?`translate3d(0,${(-shiftPct).toFixed(2)}%,0)`:'translate3d(0,-100%,0)';
+   ov.style.transform='none';
    ov.classList.toggle('is-playing',playing);
   }
   const btn=this.node('timeline-cover');if(btn){btn.classList.toggle('is-selected',show);btn.setAttribute('aria-pressed',String(show));}
@@ -401,7 +395,7 @@ class Workbench{
   }catch(e){this.say('提交失败：'+e.message,true);}finally{this.starting=false;this.drawTask();}
  }
  async allAssets(){const rows=[];let expected=null;for(let page=1;;page++){const r=await UI.request('/api/production/assets?'+UI.qs({page,page_size:100,store_id:this.project.store_id,for_video:1,orientation:this.project.aspect_ratio==='9:16'?'portrait':'landscape'}));if(expected!==null&&r.total!==expected)throw new Error('素材库发生变化，请重新提交');expected=r.total;rows.push(...r.items);if(page>=r.total_pages)break;}if(!rows.length)throw new Error('当前店铺已屏蔽第一视角素材，请补充其它类别的对应画幅素材');if(rows.length!==new Set(rows.map(a=>a.id)).size||rows.length!==expected)throw new Error('无法确认完整素材范围，请重试');return rows;}
- prepareDialog(assets){const pending=assets.filter(a=>a.status==='ready'&&a.visual_status!=='done'),body=E('div');body.append(E('p','还没有完成画面理解的素材。请先准备 '+pending.length+' 个素材，完成后再匹配文案。'));UI.openDrawer('准备素材',body,[{label:'取消',onclick:UI.closeDrawer},{label:'开始准备',primary:true,onclick:async()=>{try{for(let i=0;i<pending.length;i+=20)await UI.request('/api/production/visual-runs',{method:'POST',body:{asset_ids:pending.slice(i,i+20).map(a=>a.id),use_references:true}});UI.closeDrawer();this.say('素材准备已提交，请在生产素材库查看完成状态。');}catch(e){this.say(e.message,true);}}}]);}
+ prepareDialog(assets){const pending=assets.filter(a=>a.status==='ready'&&a.visual_status!=='done'),body=E('div');body.append(E('p','还没有完成画面理解的素材。请先准备 '+pending.length+' 个素材，完成后再匹配文案。'));UI.openDrawer('准备素材',body,[{label:'取消',onclick:UI.closeDrawer},{label:'开始准备',primary:true,onclick:async()=>{try{for(let i=0;i<pending.length;i+=20)await UI.request('/api/production/visual-runs',{method:'POST',body:{asset_ids:pending.slice(i,i+20).map(a=>a.id),use_references:true}});UI.closeDrawer();this.say('素材准备已提交，请在剧情素材库查看完成状态。');}catch(e){this.say(e.message,true);}}}]);}
  async retry(){try{const r=await UI.request(endpoint(this.id)+'/visual-plans/'+this.job.id+'/retry',{method:'POST',body:{}});this.job=await UI.request(endpoint(this.id)+'/visual-plans/'+r.plan_id);this.drawTask();this.schedule();}catch(e){this.say(e.message,true);}}
  async library(){
   const shot=this.current();if(!shot||this.busy||this.starting||this.view!=='saved'||shot.locked||['queued','running'].includes(this.job?.status))return;this.closeClip();this.player?.pause();this.inspectorMode='library';const shotId=shot.id,target=shot.duration_ms,root=this.node('library-panel'),search=E('input'),list=E('div',null,'sw-library-list'),nav=E('div',null,'sw-drawer-actions'),message=E('p',null,'sw-rec-note'),searchRow=E('div',null,'sw-library-search');search.type='search';search.placeholder='搜索素材名称或内容';search.setAttribute('aria-label','搜索生产素材');const go=button('搜索',()=>{page=1;load();});searchRow.append(search,go);root.replaceChildren(E('h2','素材库 · 镜头 '+(this.shots.indexOf(shot)+1)),E('p','需要 '+seconds(target)+' 秒 · 选择素材后调整截取区间','sw-rec-note'),searchRow,message,list,nav);this.drawRecommendations(true);let page=1,serial=0;

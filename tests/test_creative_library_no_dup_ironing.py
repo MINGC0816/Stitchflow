@@ -233,5 +233,168 @@ class TestNoDuplicateIroning(unittest.TestCase):
             self.assertIn(oc['id'], ('env1', 'shelf1'))
 
 
+    def test_random_three_outfits_plan_a_and_front_broll_shortfall(self):
+        """When (store, style, career) has >3 outfits across batches, randomly pick 3;
+        when outfits have NO ironing (only stage 1 + stage 3), group each outfit as Show + Organize/Fold (Plan A)
+        with normal 2 opening B-roll shots; and when script genuinely exceeds core + 2 B-roll, prepend extra distinct B-roll."""
+        brolls = []
+        for idx in range(8):
+            b = _make_item(f'b{idx}', f'daily_{idx}.mov', stage=0, duration_s=10.0, store='高新店',
+                           moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=0.90 - idx * 0.01, tags=['泛素材'], visual='顾客在店内逛店挑衣试穿')])
+            b['category'] = '店内日常' if idx % 2 == 0 else '顾客逛店'
+            brolls.append(b)
+
+        # 5 outfits across 2 batches under (高新店, 彩色系穿搭, 上班族) with NO ironing clips (like 12.16小宇):
+        # - 第一套 & 第三套 fold ONLY tops (including a passive background mention '移到米白裤旁' that must NOT count as bottom folding)
+        # - 第二套 folds BOTH top (绒毛马甲) and bottom (灰棕色长裤) -> allowed 2 folding shots (上装叠衣 + 下装叠衣)
+        cust = []
+        for bname, onames in [('批次A', ['第一套', '第二套', '第三套']), ('批次B', ['第一套', '第二套'])]:
+            for oname in onames:
+                cid = f'{bname}_{oname}'
+                cust.append(_make_item(f's_{cid}', f's_{cid}.mov', stage=1, outfit=oname, batch=bname,
+                                       style='彩色系穿搭', career='上班族', store='高新店', duration_s=10.0,
+                                       moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=1.0, tags=['衣服展示'], visual='展示衣服')]))
+                if oname == '第二套':
+                    fold_moments = [
+                        dict(start=4.0, end=8.5, safe_start=2.0, safe_end=15.0, score=0.95, tags=['衣服打包', '折叠压平'],
+                             visual='女子将铺平的米杏色绒毛马甲对折并压平，再折成厚实方块'),
+                        dict(start=24.0, end=28.5, safe_start=20.0, safe_end=35.0, score=0.94, tags=['衣服打包', '折叠压平'],
+                             visual='女子把纵向对齐的灰棕色长裤从裤脚端折向中间，调整折边后再次折合腰部，压平形成方块，将腰头朝上摆在叠好的上装旁。'),
+                    ]
+                else:
+                    fold_moments = [
+                        dict(start=4.0, end=8.5, safe_start=2.0, safe_end=15.0, score=0.95, tags=['衣服打包', '整理'],
+                             visual='女子在敞开的绒毛外套上整理粉色针织衫，收拢长袖并压平，移到台面上方的米白裤旁'),
+                        dict(start=24.0, end=28.5, safe_start=20.0, safe_end=35.0, score=0.94, tags=['衣服打包', '折叠压平'],
+                             visual='女子将灰粉绒毛外套两侧长袖逐一收向衣身并压平折线'),
+                    ]
+                cust.append(_make_item(f'f_{cid}', f'f_{cid}.mov', stage=3, outfit=oname, batch=bname,
+                                       style='彩色系穿搭', career='上班族', store='高新店', duration_s=40.0,
+                                       moments=fold_moments))
+        cust.append(_make_item('pay1', 'pay1.mov', stage=4, outfit='', batch='批次A', style='彩色系穿搭', career='上班族', store='高新店', duration_s=12.0,
+                               moments=[dict(start=2.0, end=6.5, safe_start=1.0, safe_end=10.0, score=0.9, tags=['顾客付款'], visual='顾客扫码付款')]))
+        cust.append(_make_item('lv1', 'lv1.mov', stage=5, outfit='', batch='批次A', style='彩色系穿搭', career='上班族', store='高新店', duration_s=10.0,
+                               moments=[dict(start=1.5, end=6.0, safe_start=0.5, safe_end=9.0, score=0.9, tags=['顾客离店'], visual='顾客提袋离店')]))
+
+        normal_copy = '\n'.join([
+            '高新店今天来了一位上班族姐姐，平时通勤穿搭想要既显精神又不会太死板的彩色系穿搭。',
+            '她说以前在商场专柜随便买一件外套就要七八百，网购回来又总觉得版型软塌塌的不合身。',
+            '关注我们门店有一阵子了，这次周末专门抽空过来亲自上身感受面料垂顺度和剪裁细节。',
+            '我们按照她的日常工作场景和肤色帮她搭配了三套耐看又高级的彩色系通勤穿搭。',
+            '上身之后姐姐特别满意，每一套都很衬气色，上班开会见客户或者周末约会都能轻松驾驭。',
+            '半小时试穿完直接果断打包带走，同等质感价格不到商场专柜三分之一，省心体面又不为难预算。',
+        ])
+        extra_long_copy = normal_copy + '\n' + '\n'.join([
+            '很多姐妹平时上班前总要在衣柜前面纠结半天，其实不是衣服太少，而是单品之间不好搭。',
+            '像今天这样按色系和版型成套试穿，上衣外套裤子互相都能串着穿，一整个季节都不用发愁。',
+            '而且我们店内不紧盯不硬推，合适再留，不合适我们主动帮您换更衬身形的款式。',
+        ])
+
+        def run_plan(copy_txt, seed, batch=''):
+            fake_cat = dict(items=brolls + cust)
+            opts = dict(store='高新店', copy=copy_txt, aspect_ratio='9:16', speech_rate=4.5, seed=seed)
+            if batch:
+                opts['batch'] = batch
+            with mock.patch.object(cl, 'catalog', return_value=fake_cat), \
+                 mock.patch.object(cl.learning, 'benchmark_profiles', return_value={}), \
+                 mock.patch.object(cl.learning, 'choose_rhythm', return_value={}), \
+                 mock.patch.object(cl.learning, 'score_beats', return_value={}):
+                return cl.plan(opts)
+
+        res1 = run_plan(normal_copy, 1)
+        res2 = run_plan(normal_copy, 42)
+        # Must select exactly 3 outfits from the 5 available
+        self.assertEqual(res1['available_outfit_count'], 5)
+        self.assertEqual(len(res1['outfits']), 3)
+        show_ids_1 = tuple(c['id'] for c in res1['clips'] if c['role'] == 1)
+        show_ids_2 = tuple(c['id'] for c in res2['clips'] if c['role'] == 1)
+        self.assertEqual(len(show_ids_1), 3)
+        self.assertNotEqual(show_ids_1, show_ids_2, 'Different seeds should sample different 3-outfit subsets')
+
+        # Pin 批次A (mirrors 12.16小宇: 第一套 top-only, 第二套 top+bottom, 第三套 top-only)
+        res_a = run_plan(normal_copy, 1, batch='批次A')
+        non_open_a = [c for c in res_a['clips'] if c['role'] != 0]
+        # 第一套: [1, 3] (1 fold ONLY!), 第二套: [1, 3(top), 3(bottom)], 第三套: [1, 3] (1 fold ONLY!), Pay(4), Leave(5)
+        self.assertEqual([c['role'] for c in non_open_a], [1, 3, 1, 3, 3, 1, 3, 4, 5])
+        self.assertIn('上装叠衣', non_open_a[3]['label'])
+        self.assertIn('下装叠衣', non_open_a[4]['label'])
+        self.assertLess(non_open_a[3]['end'], non_open_a[4]['start'])
+
+        # Shortfall check: extra-long copy (> core_cap + 2*B-roll) prepends >=3 distinct opening B-roll clips
+        res_long = run_plan(extra_long_copy, 1, batch='批次A')
+        opens_long = [c for c in res_long['clips'] if c['role'] == 0]
+        self.assertGreaterEqual(len(opens_long), 3, f'Expected prepended B-roll clips for genuine shortfall, got {opens_long}')
+        self.assertEqual(len({c['id'] for c in opens_long}), len(opens_long), 'Prepended B-roll clips must be distinct')
+        for c in res_long['clips']:
+            self.assertLessEqual(c['length'], 5.3, f'Shot too long: {c}')
+            self.assertGreaterEqual(c['length'], 2.4, f'Shot too short: {c}')
+
+
+    def test_standard_ironing_batch_phase3_never_duplicates_single_garment_fold(self):
+        """Even on standard batches WITH ironing (5-stage flow), Phase 3 folding must emit only 1 shot
+        when the single folding file only folds one garment (e.g. only top), and 2 shots (上装 + 下装)
+        when it folds both top and bottom."""
+        brolls = [
+            _make_item(f'b{i}', f'b{i}.mov', stage=0, duration_s=10.0, store='高新店',
+                       moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=0.9, tags=['泛素材'], visual='顾客在店内逛店挑衣')])
+            for i in range(4)
+        ]
+        for b in brolls:
+            b['category'] = '顾客逛店'
+
+        def build_cust(fold_moments):
+            return [
+                _make_item('s1', 's1.mov', stage=1, outfit='第一套', batch='批次X', career='大学老师', store='高新店', duration_s=10.0,
+                           moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=1.0, tags=['衣服展示'], visual='展示第一套')]),
+                _make_item('i1', 'i1.mov', stage=2, outfit='第一套', batch='批次X', career='大学老师', store='高新店', duration_s=12.0,
+                           moments=[dict(start=2.0, end=6.5, safe_start=1.0, safe_end=11.0, score=1.0, tags=['衣服熨烫'], visual='挂烫第一套')]),
+                _make_item('s2', 's2.mov', stage=1, outfit='第二套', batch='批次X', career='大学老师', store='高新店', duration_s=10.0,
+                           moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=1.0, tags=['衣服展示'], visual='展示第二套')]),
+                _make_item('i2', 'i2.mov', stage=2, outfit='第二套', batch='批次X', career='大学老师', store='高新店', duration_s=12.0,
+                           moments=[dict(start=2.0, end=6.5, safe_start=1.0, safe_end=11.0, score=1.0, tags=['衣服熨烫'], visual='挂烫第二套')]),
+                _make_item('f1', 'f1.mov', stage=3, outfit='第二套', batch='批次X', career='大学老师', store='高新店', duration_s=45.0,
+                           moments=fold_moments),
+                _make_item('pay1', 'pay1.mov', stage=4, outfit='', batch='批次X', career='大学老师', store='高新店', duration_s=10.0,
+                           moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=0.9, tags=['顾客付款'], visual='顾客扫码付款')]),
+                _make_item('lv1', 'lv1.mov', stage=5, outfit='', batch='批次X', career='大学老师', store='高新店', duration_s=10.0,
+                           moments=[dict(start=1.0, end=5.5, safe_start=0.5, safe_end=9.0, score=0.9, tags=['顾客离店'], visual='顾客提袋离店')]),
+            ]
+
+        copy_txt = '\n'.join([
+            '大学老师姐姐平时上课和开学术会议都需要穿得得体又不显老，今天第一次来高新店逛逛。',
+            '她说以前在商场专柜买一件大衣动不动上千块，网购回来又总觉得面料软塌塌的没型。',
+            '我们按她的肤色和气质挑了两套大地色系质感穿搭，不合适的不劝着留，只挑真正衬人的。',
+            '上身之后姐姐非常满意，剪裁利落面料垂顺，价格还不到专柜一半，半小时试完直接果断打包带走。',
+        ])
+
+        # Case 1: Single folding file folds ONLY one jacket -> strictly 1 Phase 3 folding shot!
+        top_only = [
+            dict(start=4.0, end=8.5, safe_start=2.0, safe_end=15.0, score=0.95, tags=['衣服打包', '折叠压平'], visual='工作人员将浅蓝外套衣袖折向衣身并压平'),
+            dict(start=22.0, end=26.5, safe_start=18.0, safe_end=32.0, score=0.94, tags=['衣服打包', '折叠压平'], visual='工作人员整理外套领口与双袖压平'),
+        ]
+        with mock.patch.object(cl, 'catalog', return_value=dict(items=brolls + build_cust(top_only))), \
+             mock.patch.object(cl.learning, 'benchmark_profiles', return_value={}), \
+             mock.patch.object(cl.learning, 'choose_rhythm', return_value={}), \
+             mock.patch.object(cl.learning, 'score_beats', return_value={}):
+            res_one = cl.plan(dict(store='高新店', copy=copy_txt, aspect_ratio='9:16', speech_rate=4.0))
+        folds_one = [c for c in res_one['clips'] if c['role'] == 3]
+        self.assertEqual(len(folds_one), 1, f'Single-garment Phase 3 folding must emit only 1 shot, got {folds_one}')
+
+        # Case 2: Single folding file folds BOTH top + pants -> 2 Phase 3 folding shots (上装叠衣 + 下装叠衣)!
+        top_and_bot = [
+            dict(start=4.0, end=8.5, safe_start=2.0, safe_end=15.0, score=0.95, tags=['衣服打包', '折叠压平'], visual='工作人员将米杏色针织衫对折衣身并压平'),
+            dict(start=24.0, end=28.5, safe_start=20.0, safe_end=35.0, score=0.94, tags=['衣服打包', '折叠压平'], visual='工作人员把灰棕色长裤从裤脚折向中间压平'),
+        ]
+        with mock.patch.object(cl, 'catalog', return_value=dict(items=brolls + build_cust(top_and_bot))), \
+             mock.patch.object(cl.learning, 'benchmark_profiles', return_value={}), \
+             mock.patch.object(cl.learning, 'choose_rhythm', return_value={}), \
+             mock.patch.object(cl.learning, 'score_beats', return_value={}):
+            res_two = cl.plan(dict(store='高新店', copy=copy_txt, aspect_ratio='9:16', speech_rate=4.0))
+        folds_two = [c for c in res_two['clips'] if c['role'] == 3]
+        self.assertEqual(len(folds_two), 2, f'Top+bottom Phase 3 folding should emit 2 shots, got {folds_two}')
+        self.assertIn('上装叠衣', folds_two[0]['label'])
+        self.assertIn('下装叠衣', folds_two[1]['label'])
+
+
 if __name__ == '__main__':
     unittest.main()

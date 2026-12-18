@@ -14,7 +14,8 @@ from app.legacy.creative_service import estimate_speech
 from app.creation.creative_quality import quality_problems, GenerationAttemptsExhausted, clean_style_suggestions
 from app.creation.speech_budget import duration_budget
 from app.creation.creation_rules import RULES, STORY_RULE, STYLE_EXAMPLES
-from app.creation.style_presets import DEFAULT_STYLE_PRESET, DEFAULT_STORE_ADVANTAGES, preset_options, style_preset_guide
+from app.creation.style_presets import ACCOUNT_CUSTOM_PRESET, DEFAULT_STYLE_PRESET, DEFAULT_STORE_ADVANTAGES, preset_options, style_preset_guide
+from app.creation.account_style_profiles import AccountStyleProfileService
 
 
 class AudienceCreative:
@@ -23,8 +24,9 @@ class AudienceCreative:
     # streaming and repair syntax once if needed; semantic validation stays strict.
     repair_json=True
 
-    def __init__(self,store,catalog,llm):
+    def __init__(self,store,catalog,llm,style_profiles=None):
         self.store,self.catalog,self.llm=store,catalog,llm
+        self.style_profiles=style_profiles if style_profiles is not None else (AccountStyleProfileService(store,catalog.registry,llm) if getattr(catalog,'registry',None) is not None else None)
         self.schema_local=threading.local()
         folder=PROMPTS_DIR
         self.prompts={stage:(folder/('audience_'+stage+'_v1.md')).read_text(encoding='utf-8')
@@ -50,7 +52,15 @@ class AudienceCreative:
                 if field['match_group']!='audience':continue
                 for choice in field['choices']:
                     choice['indexed_case_count']=sum(any(choice['value'] in p['fields'].get(field['key'],[]) for p in row['audience_profiles'] if '主要穿衣人' in p['roles']) for row in rows)
-        return {**snapshot,'dictionary_revision':snapshot['revision'],'common':True,'audience_first':True,'tags':[],'inactive_tags':[],'style_presets':preset_options(),'default_style_preset':DEFAULT_STYLE_PRESET,'default_store_advantages':DEFAULT_STORE_ADVANTAGES}
+        return {**snapshot,'dictionary_revision':snapshot['revision'],'common':True,'audience_first':True,'tags':[],'inactive_tags':[],'style_presets':preset_options(),'benchmark_style_accounts':self.list_style_accounts(),'default_style_preset':DEFAULT_STYLE_PRESET,'default_store_advantages':DEFAULT_STORE_ADVANTAGES}
+
+    def list_style_accounts(self):
+        return self.style_profiles.list_accounts() if self.style_profiles else []
+
+    def learn_style_account(self,account_id,*,force=False):
+        if not self.style_profiles:
+            raise RuntimeError('当前环境未初始化对标账号库。')
+        return self.style_profiles.learn_account(account_id,llm=self.llm,force=bool(force))
     def validate_config(self,values,*,draft=False,catalog=None):return validate_brief(values,catalog or self.active_catalog(),draft=draft)
     def create_session(self):return self.store.create_session(self.validate_config({},draft=True))
     def update_config(self,sid,values,revision):
@@ -64,7 +74,7 @@ class AudienceCreative:
                 result['title']=db.execute('SELECT title FROM creative_v2_sessions WHERE session_id=?',(sid,)).fetchone()[0]
         return result
 
-    def parse_brief(self,brief,*,catalog=None):
+    def parse_brief(self,brief,*,catalog=None,ensure_learned=False):
         dictionary=catalog or self.active_catalog()
         fields={f['key']:f for f in dictionary['fields'] if f['type'] in ('single','multi')}
         people=dictionary['person_fields']
@@ -84,13 +94,29 @@ class AudienceCreative:
             'writing_contract':writing_contract(request,signals,fields),
             'require_logic_findings':True,
             'style_preset':request['style_preset'],
+            'style_account_ids':request.get('style_account_ids',[]),
             'store_advantages':request['store_advantages'],
-            'style_preset_guide':style_preset_guide(request['style_preset'],request['store_advantages']),
+            'style_preset_guide':self._resolve_style_guide(request,ensure_learned=ensure_learned),
             'duration_budget':duration_budget(request['duration_seconds'])}
+
+    def _resolve_style_guide(self,request,*,ensure_learned=False):
+        preset=request.get('style_preset')
+        adv=request.get('store_advantages')
+        if preset==ACCOUNT_CUSTOM_PRESET:
+            aids=request.get('style_account_ids') or []
+            if not self.style_profiles or not aids:
+                return None
+            accounts=self.style_profiles.ensure_learned(aids,llm=self.llm) if ensure_learned else self.style_profiles.get_accounts(aids)
+            return style_preset_guide(preset,adv,accounts=accounts)
+        return style_preset_guide(preset,adv)
 
     def recall(self,normalized,knowledge=None,*,limit=6):
         recent=self.llm.recent_case_usage() if hasattr(self.llm,'recent_case_usage') else {}
-        return retrieve(normalized,knowledge if knowledge is not None else self.catalog.knowledge(normalized['field_catalog']),llm=self.llm,prompt=self.prompts['retrieval'],recent=recent,limit=limit)
+        rows=knowledge if knowledge is not None else self.catalog.knowledge(normalized['field_catalog'])
+        aids=normalized.get('style_account_ids') or []
+        if aids and self.style_profiles:
+            rows=self.style_profiles.supplement_cases(aids,rows)
+        return retrieve(normalized,rows,llm=self.llm,prompt=self.prompts['retrieval'],recent=recent,limit=limit)
 
     def preview(self,brief):
         normalized=self.parse_brief(brief)
@@ -100,7 +126,7 @@ class AudienceCreative:
     def generate(self,brief,*,count=3,reference=None,instruction=''):
         effective=copy.deepcopy(brief)
         if instruction:effective['extra_requirements']='\n'.join(filter(None,[effective.get('extra_requirements',''),instruction]))
-        normalized=self.parse_brief(effective)
+        normalized=self.parse_brief(effective,ensure_learned=True)
         if normalized['conflicts']:raise ValueError('请调整冲突的创作条件。')
         knowledge=self.catalog.knowledge(normalized['field_catalog'])
         from app.creation.knowledge_learning_service import read_active
@@ -278,7 +304,7 @@ class AudienceCreative:
         effective=copy.deepcopy(base)
         effective['extra_requirements']='\n'.join(filter(None,[effective.get('extra_requirements',''),
             '本篇持续要求：'+'；'.join(m['text'] for m in memory) if memory else '']))
-        normalized=self.parse_brief(effective)
+        normalized=self.parse_brief(effective,ensure_learned=True)
         # A revision keeps the original learning snapshot, excluding newly invalidated evidence.
         from app.creation.knowledge_learning_service import filter_snapshot
         normalized['corpus_learning']=filter_snapshot(target.get('corpus_learning'),self.catalog.knowledge(normalized['field_catalog']))

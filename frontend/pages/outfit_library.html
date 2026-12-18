@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>穿搭素材库 · Stitchflow</title>
+<title>混剪素材库 · Stitchflow</title>
 <link rel="stylesheet" href="/ui.css?v=bal20261217">
 <style>
 [hidden]{display:none!important}
@@ -69,15 +69,15 @@ dialog.ol-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
 <div class="app-shell">
   <aside class="sidebar" id="app-sidebar"></aside>
   <main class="workspace">
-    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">穿搭素材库</div></header>
+    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">混剪素材库</div></header>
     <div class="content">
       <div class="page-intro">
         <div>
-          <h1>穿搭素材库</h1>
-          <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">管理各门店「模特上身（按日期）」「店内日常」「顾客逛店」三类实拍素材，供「模特穿搭」对标 T12Label 风格随机整合。</p>
+          <h1>混剪素材库</h1>
+          <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">管理各门店「模特上身（按日期）」「店内日常」「顾客逛店」三类实拍素材，供「混剪模式」对标 T12Label 风格随机整合。</p>
         </div>
         <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="ol-act-btn ol-btn-soft" href="/model-outfits" style="text-decoration:none">前往模特穿搭 →</a>
+          <a class="ol-act-btn ol-btn-soft" href="/model-outfits" style="text-decoration:none">前往混剪模式 →</a>
           <button id="btn-scan" class="ol-act-btn ol-btn-soft" type="button">重新扫描</button>
           <button id="btn-upload" class="ol-act-btn ol-btn-primary" type="button">＋ 上传素材</button>
         </div>
@@ -168,9 +168,9 @@ dialog.ol-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
   </div>
 </dialog>
 
-<script src="/ui-common.js?v=bal20261217"></script>
+<script src="/ui-common.js?v=nav20261218"></script>
 <script>
-UI.setNav('/outfit-library', '穿搭素材库');
+UI.setNav('/outfit-library', '混剪素材库');
 
 const API = '/api/model-outfits';
 const $ = id => document.getElementById(id);
@@ -295,8 +295,6 @@ function renderGrid(){
     const extraPills = [];
     extraPills.push(`<span class="ol-badge ${catBadgeClass(it.category)}">${it.category_label}</span>`);
     if (it.too_short) extraPills.push('<span class="ol-badge short">偏短跳过</span>');
-    if (it.color_abnormal) extraPills.push('<span class="ol-badge short">冷色异常跳过</span>');
-    else if (it.cold_ratio >= 0.1) extraPills.push('<span class="ol-badge warn">已自动避开冷色段</span>');
     if (it.is_duplicate) extraPills.push('<span class="ol-badge warn">重复文件</span>');
 
     card.innerHTML = `

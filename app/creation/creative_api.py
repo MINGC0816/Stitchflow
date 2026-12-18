@@ -24,6 +24,8 @@ class CreativeAPI:
 
         if relative == 'options':
             return self.service.options()
+        if relative == 'style-accounts':
+            return {'items': self.service.list_style_accounts() if hasattr(self.service, 'list_style_accounts') else []}
         page, size = param('page', '1'), param('page_size', '20')
         parts = relative.split('/')
         if parts == ['sessions']:
@@ -62,6 +64,11 @@ class CreativeAPI:
             return 200, self.service.parse_brief(body.get('config'))
         if method == 'POST' and relative == 'config/preview' and hasattr(self.service,'preview'):
             return 200,self.service.preview(body.get('config'))
+        parts_top = relative.split('/')
+        if method == 'POST' and len(parts_top) == 3 and parts_top[0] == 'style-accounts' and parts_top[2] == 'learn':
+            if not hasattr(self.service, 'learn_style_account'):
+                raise LookupError('风格学习接口不可用。')
+            return 200, {'item': self.service.learn_style_account(parts_top[1], force=bool(body.get('force')))}
         parts = relative.split('/')
         if len(parts) < 2 or parts[0] != 'sessions':
             raise LookupError('创作接口不存在。')

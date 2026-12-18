@@ -85,9 +85,13 @@ dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
 @media(max-width:720px){.mo-cov-grid{grid-template-columns:1fr}}
 .mo-cov-preview{aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#141416;border:1px solid #e6e4df}
 .mo-cov-preview img{width:100%;height:100%;object-fit:contain;display:block}
-.mo-preset-list{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
-.mo-preset-btn{padding:4px 10px;border-radius:99px;border:1px solid #d6d3cd;background:#faf9f6;font-size:12px;cursor:pointer;color:#18181b}
+.mo-preset-list{display:grid;gap:6px;margin:4px 0 8px}
+.mo-preset-btn{padding:8px 11px;border-radius:9px;border:1px solid #e6e0d2;background:#fcfaf4;font-size:12px;cursor:pointer;color:#18181b;text-align:left;display:grid;gap:3px;transition:border-color .15s,background .15s}
 .mo-preset-btn:hover{border-color:#18181b;background:#fff}
+.mo-preset-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mo-preset-tag{font-size:11px;padding:1px 7px;border-radius:99px;background:#f3ebd9;color:#7a5920;font-weight:600}
+.mo-preset-t1{font-size:12.5px;font-weight:600;color:#18181b}
+.mo-preset-sub{font-size:11.5px;color:#64748b;line-height:1.4}
 
 /* Replace shot picker */
 .mo-picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:9px;max-height:58vh;overflow:auto;margin-top:10px;padding-right:4px}
@@ -156,6 +160,7 @@ dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="btn-open-cover" class="mo-btn mo-btn-soft" type="button">封面设置</button>
             <button id="btn-reroll" class="mo-btn mo-btn-soft" type="button">↻ 换一批随机组合</button>
+            <button id="btn-jianying" class="mo-btn mo-btn-soft" type="button" title="导出为可编辑剪映多轨草稿（镜头 + 克隆配音 + BGM + 字幕）">导出到剪映</button>
             <button id="btn-export" class="mo-btn mo-btn-primary" type="button">渲染成片（TTS 配音）</button>
           </div>
         </div>
@@ -314,7 +319,7 @@ dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
 
     <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
       <input id="new-cover-en" type="checkbox" checked style="width:16px;height:16px;accent-color:#18181b">
-      开启首帧拉幕封面（0.45s 质感封面停留 + 丝滑上拉过渡；取消勾选则直接首镜切入）
+      开启首帧封面（首帧 0.1s 静止封面供平台抓图，无动画直接切入正片；取消勾选则纯首镜开场）
     </label>
 
     <div class="mo-row" style="justify-content:flex-end;margin-top:4px">
@@ -334,12 +339,12 @@ dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
   <div class="mo-cov-grid">
     <div>
       <div class="mo-cov-preview"><img id="cov-img" alt="封面预览"></div>
-      <div style="font-size:11.5px;color:#71717a;margin-top:6px;text-align:center">成片首帧将展示此封面并丝滑上拉进入正片</div>
+      <div style="font-size:11.5px;color:#71717a;margin-top:6px;text-align:center">成片首帧将静止保留 0.1s 供平台取封面，无上拉/跳出动画直接进入正片</div>
     </div>
     <div style="display:grid;gap:10px;align-content:start">
       <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer">
         <input id="cov-enabled" type="checkbox" style="width:16px;height:16px;accent-color:#18181b">
-        导出成片时加入首帧拉幕封面
+        导出成片时加入首帧静止封面（无动画直切正片）
       </label>
       <div>
         <div style="font-size:12px;color:#475569;margin-bottom:4px">一键套用高级封面文案</div>
@@ -353,14 +358,17 @@ dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
             <option value="collage">双套拼接画报风</option>
           </select>
         </label>
-        <label class="mo-field">角标文字
+        <label class="mo-field">顶部门店角标
           <input id="cov-badge" type="text" maxlength="26">
         </label>
       </div>
-      <label class="mo-field">封面主标题
+      <label class="mo-field">主标题（第一行）
         <input id="cov-title" type="text" maxlength="28">
       </label>
-      <label class="mo-field">封面副标题
+      <label class="mo-field">高亮副标（第二行）
+        <input id="cov-title2" type="text" maxlength="28">
+      </label>
+      <label class="mo-field">底部氛围说明
         <input id="cov-subtitle" type="text" maxlength="42">
       </label>
       <div class="mo-cfg-grid">
@@ -394,7 +402,26 @@ dialog.mo-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
   <div class="mo-picker-grid" id="pk-grid"></div>
 </dialog>
 
+<!-- Play Exported Video Dialog -->
+<dialog class="mo-dlg" id="dlg-play-export" style="width:min(460px,94vw);padding:16px 18px">
+  <div class="mo-row" style="margin-bottom:10px;align-items:flex-start">
+    <div style="min-width:0;flex:1">
+      <strong id="pe-title" style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">播放成片</strong>
+      <div id="pe-sub" style="font-size:12px;color:#71717a;margin-top:2px"></div>
+    </div>
+    <button id="pe-close" class="mo-btn mo-btn-soft mo-btn-sm" type="button">关闭</button>
+  </div>
+  <div style="background:#09090b;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;aspect-ratio:9/16;max-height:70vh;margin:0 auto">
+    <video id="pe-video" controls playsinline preload="auto" style="width:100%;height:100%;object-fit:contain;display:block"></video>
+  </div>
+  <div class="mo-row" style="margin-top:12px;justify-content:flex-end;gap:8px">
+    <button id="pe-open-wb" class="mo-btn mo-btn-soft mo-btn-sm" type="button">打开工作台</button>
+    <a id="pe-download" class="mo-btn mo-btn-primary mo-btn-sm" href="#">下载成片 MP4</a>
+  </div>
+</dialog>
+
 <script src="/ui-common.js?v=bal20261217"></script>
+<script src="/jianying-bridge.js?v=jy20261218"></script>
 <script>
 UI.setNav('/model-outfits', '模特穿搭');
 
@@ -561,6 +588,34 @@ $('new-submit').onclick = async () => {
   }
 };
 
+// ===== EXPORT PLAYER DIALOG =====
+function closeExportPlayer(){
+  const dlg = $('dlg-play-export');
+  const v = $('pe-video');
+  try { v.pause(); v.removeAttribute('src'); v.load(); } catch(_){}
+  if (dlg.open) dlg.close();
+}
+function openExportPlayer(p){
+  const dlg = $('dlg-play-export');
+  const v = $('pe-video');
+  const durMs = p.actual_duration_ms || p.total_duration_ms || p.estimated_duration_ms;
+  $('pe-title').textContent = p.title || '模特穿搭成片';
+  $('pe-sub').textContent = `${p.store}${p.shoot_date ? ' · ' + p.shoot_date : ''} · ${fmtDur(durMs)} · ${p.shot_count} 段镜头`;
+  $('pe-download').href = p.download_url || `${API}/projects/${encodeURIComponent(p.id)}/download`;
+  $('pe-open-wb').onclick = () => { closeExportPlayer(); openWorkbench(p.id); };
+  v.src = `${API}/projects/${encodeURIComponent(p.id)}/export-video?t=${Date.now()}`;
+  dlg.showModal();
+  v.play().catch(()=>{});
+}
+$('pe-close').onclick = closeExportPlayer;
+$('dlg-play-export').addEventListener('close', () => {
+  const v = $('pe-video');
+  try { v.pause(); v.removeAttribute('src'); v.load(); } catch(_){}
+});
+$('dlg-play-export').addEventListener('click', (e) => {
+  if (e.target === $('dlg-play-export')) closeExportPlayer();
+});
+
 // ===== LIST VIEW =====
 async function loadProjectList(){
   const data = await UI.request(`${API}/projects`);
@@ -606,11 +661,14 @@ async function loadProjectList(){
       <td style="text-align:right;white-space:nowrap">
         <div style="display:inline-flex;gap:6px">
           <button class="mo-btn mo-btn-soft mo-btn-sm act-open" type="button">打开工作台</button>
+          ${p.export_ready ? `<button class="mo-btn mo-btn-soft mo-btn-sm act-play" type="button">▶ 播放成片</button>` : ''}
           ${p.export_ready ? `<a class="mo-btn mo-btn-primary mo-btn-sm" href="${p.download_url}">下载成片</a>` : ''}
           <button class="mo-btn mo-btn-danger mo-btn-sm act-del" type="button">删除</button>
         </div>
       </td>`;
     tr.querySelector('.act-open').onclick = () => openWorkbench(p.id);
+    const playBtn = tr.querySelector('.act-play');
+    if (playBtn) playBtn.onclick = () => openExportPlayer(p);
     tr.querySelector('.act-del').onclick = async () => {
       if (!confirm(`确定删除任务「${p.title}」吗？`)) return;
       try {
@@ -876,6 +934,7 @@ async function openCoverModal(){
   $('cov-tpl').value = cfg.template || 'magazine';
   $('cov-badge').value = cfg.badge || '';
   $('cov-title').value = cfg.title || '';
+  $('cov-title2').value = cfg.title2 || '';
   $('cov-subtitle').value = cfg.subtitle || '';
   $('cov-shot2-wrap').hidden = $('cov-tpl').value !== 'collage';
 
@@ -893,10 +952,23 @@ async function openCoverModal(){
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'mo-preset-btn';
-    b.textContent = pr.label;
+    const head = document.createElement('div');
+    head.className = 'mo-preset-head';
+    const tag = document.createElement('span');
+    tag.className = 'mo-preset-tag';
+    tag.textContent = pr.label || '';
+    const t1 = document.createElement('span');
+    t1.className = 'mo-preset-t1';
+    t1.textContent = pr.title || '';
+    head.append(tag, t1);
+    const sub = document.createElement('div');
+    sub.className = 'mo-preset-sub';
+    sub.textContent = [pr.title2, pr.subtitle].filter(Boolean).join(' · ');
+    b.append(head, sub);
     b.onclick = () => {
       $('cov-badge').value = pr.badge || '';
       $('cov-title').value = pr.title || '';
+      $('cov-title2').value = pr.title2 || '';
       $('cov-subtitle').value = pr.subtitle || '';
     };
     pWrap.append(b);
@@ -905,6 +977,18 @@ async function openCoverModal(){
   $('dlg-cover').showModal();
 }
 $('btn-open-cover').onclick = openCoverModal;
+$('btn-jianying').onclick = () => {
+  if (!state.current) return;
+  if (window.JianyingBridge) {
+    window.JianyingBridge.open({
+      baseUrl: `${API}/projects/${encodeURIComponent(state.current.id)}`,
+      title: '混剪模式',
+      description: '导出为剪映多轨草稿：每段模特上身/店内日常/顾客逛店镜头均为独立可调视频片段（原声已静音），Qwen3-TTS 克隆配音与 BGM 为独立音轨，字幕为可直接编辑文字轨，不影响现有成片。',
+    });
+  } else {
+    window.open(`${API}/projects/${encodeURIComponent(state.current.id)}/jianying`, '_blank');
+  }
+};
 $('cov-tpl').onchange = () => { $('cov-shot2-wrap').hidden = $('cov-tpl').value !== 'collage'; };
 $('cov-save').onclick = async () => {
   if (!state.current) return;
@@ -916,6 +1000,7 @@ $('cov-save').onclick = async () => {
         template: $('cov-tpl').value,
         badge: $('cov-badge').value.trim(),
         title: $('cov-title').value.trim(),
+        title2: $('cov-title2').value.trim(),
         subtitle: $('cov-subtitle').value.trim(),
         shot_index: Number($('cov-shot1').value),
         shot_index_2: Number($('cov-shot2').value),

@@ -16,7 +16,7 @@ from app.production.production_media import binary, run
 from app.production.production_store import dumps, now
 from app.video.video_export import _cn_stamp, _safe_label, hdr_to_sdr, source_transfer
 
-RENDER_VERSION = 'cover-v2'
+RENDER_VERSION = 'v7-editorial-unified'
 
 RATIOS = {
     '9:16': (1080, 1920),
@@ -110,8 +110,15 @@ def _pick_display_shots(project: dict) -> list[tuple[int, dict]]:
     return picked
 
 
+def _brand_store(raw: str) -> str:
+    s = str(raw or '').strip()
+    if not s:
+        return ''
+    return s if s.lower().startswith('rare') else f'RaRe {s}'
+
+
 def _default_badge(project: dict) -> str:
-    store = str(project.get('store_name') or '').strip()
+    store = _brand_store(project.get('store_name') or '')
     displays = [s for _, s in _pick_display_shots(project)]
     outfits = {str(s.get('outfit') or '') for _, s in _ready_shots(project) if s.get('outfit')}
     outfit_n = len(outfits) or (len(displays) if len(displays) > 1 else 0)
@@ -253,9 +260,9 @@ def _render_magazine(bg: Image.Image, cfg: dict) -> Image.Image:
     canvas = bg.convert('RGBA')
 
     top_h = int(h * 0.24)
-    bot_h = int(h * 0.44)
+    bot_h = int(h * 0.56)
     canvas.alpha_composite(_vertical_gradient(w, top_h, 130, 0, (18, 14, 12)), (0, 0))
-    canvas.alpha_composite(_vertical_gradient(w, bot_h, 0, 224, (18, 14, 12)), (0, h - bot_h))
+    canvas.alpha_composite(_vertical_gradient(w, bot_h, 0, 208, (18, 14, 12)), (0, h - bot_h))
 
     draw = ImageDraw.Draw(canvas)
     margin_x = 76
@@ -263,14 +270,26 @@ def _render_magazine(bg: Image.Image, cfg: dict) -> Image.Image:
 
     badge = (cfg.get('badge') or '').strip()
     if badge:
-        b_font = _fit_font(draw, badge, 'sans_bold', max_tw, 33, 24)
-        top_y = int(h * 0.085) if h >= 1800 else int(h * 0.055)
-        _draw_pill(
-            draw, margin_x, top_y, badge, b_font,
-            bg_rgba=(248, 243, 234, 226),
-            fg_rgba=(35, 29, 24, 255),
-            pad_x=30, pad_y=14,
-            centered=False,
+        top_y = int(h * 0.072) if h >= 1800 else int(h * 0.052)
+        b_font = _fit_font(draw, badge, 'serif_bold', max_tw - 36, 48, 32)
+        bb = draw.textbbox((0, 0), badge, font=b_font)
+        bh = max(36, bb[3] - bb[1])
+        # Unified transparent luxury editorial badge: slim champagne-gold vertical bar + crisp large ivory serif text
+        bar_w = 6
+        bar_h = bh + 12
+        draw.rounded_rectangle(
+            (margin_x, top_y, margin_x + bar_w, top_y + bar_h),
+            radius=3,
+            fill=(240, 220, 192, 248),
+        )
+        _draw_shadow_text(
+            draw,
+            (margin_x + bar_w + 22 - bb[0], top_y + 4 - bb[1]),
+            badge,
+            b_font,
+            fill=(252, 248, 240, 255),
+            shadow=(0, 0, 0, 165),
+            offset=(0, 4),
         )
 
     title = (cfg.get('title') or '').strip()
@@ -294,8 +313,13 @@ def _render_magazine(bg: Image.Image, cfg: dict) -> Image.Image:
     if hs:
         total_h += sub_gap + hs
 
-    bottom_safe = int(h * 0.16) if h >= 1800 else int(h * 0.09)
-    cur_y = h - bottom_safe - total_h
+    # Place editorial cover headline cleanly at the lower golden ratio (0.618 * h)
+    if h >= 1800:
+        golden_y = int(h * 0.618 - total_h * 0.36)
+        cur_y = max(int(h * 0.52), min(h - int(h * 0.22) - total_h, golden_y))
+    else:
+        golden_y = int(h * 0.618 - total_h * 0.26)
+        cur_y = max(int(h * 0.48), min(h - int(h * 0.14) - total_h, golden_y))
 
     draw.rounded_rectangle((margin_x, cur_y, margin_x + 88, cur_y + 7), radius=4, fill=(242, 211, 152, 245))
     cur_y += 28

@@ -80,10 +80,19 @@ def stage_of(path):
     return None
 
 
+_MEDIA_EXTS = ('.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.ts')
+
+
+def _strip_media_filename(parts):
+    if parts and Path(parts[-1]).suffix.lower() in _MEDIA_EXTS:
+        return parts[:-1]
+    return parts
+
+
 def folder_date(path):
     """(date 'YYYY-MM-DD', epoch_ms) parsed from directory segments (ignoring filename and 示例 folders)."""
     parts = Path(str(path).replace('\\', '/')).parts
-    dir_parts = parts[:-1] if (parts and '.' in parts[-1]) else parts
+    dir_parts = _strip_media_filename(parts)
     for part in reversed(dir_parts):
         name = part.strip()
         if not name or '示例' in name:
@@ -102,7 +111,7 @@ def folder_date(path):
 def outfit_of(path):
     """(outfit_label, outfit_index) parsed from folder segments like '第一套' / '第三套' / '套装2'."""
     parts = Path(str(path).replace('\\', '/')).parts
-    dir_parts = parts[:-1] if (parts and '.' in parts[-1]) else parts
+    dir_parts = _strip_media_filename(parts)
     for part in reversed(dir_parts):
         name = part.strip()
         m = OUTFIT_PATTERN.match(name)

@@ -98,6 +98,16 @@ class MaterialIntegrationAPI:
                     archive = s.jianying(parts[0], Path(work))
                     serve_file(handler, archive, download=True, filename=archive.name)
                 return True
+            elif method == 'GET' and len(parts) == 2 and parts[1] == 'jianying-drafts':
+                result, status = s.jianying_jobs.list(parts[0]), 200
+            elif method == 'POST' and len(parts) == 2 and parts[1] == 'jianying-drafts':
+                result, status = s.jianying_jobs.start(parts[0], body), 202
+            elif method == 'GET' and len(parts) == 3 and parts[1] == 'jianying-drafts':
+                result, status = s.jianying_jobs.get(parts[0], parts[2]), 200
+            elif method == 'GET' and len(parts) == 4 and parts[1] == 'jianying-drafts' and parts[3] == 'download':
+                archive = s.jianying_jobs.download(parts[0], parts[2])
+                serve_file(handler, archive, download=True, filename=archive.name)
+                return True
             elif method == 'GET' and len(parts) == 2 and parts[1] == 'download':
                 plan_info = s.get(parts[0])
                 from app.video.video_export import _safe_label, _cn_stamp

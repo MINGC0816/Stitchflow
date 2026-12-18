@@ -1,6 +1,6 @@
 /* Shared primitives for the v0.4.8 paginated administration pages. */
 const UI={
-  nav:[['/accounts','◎','对标账号'],['/videos','▣','视频素材'],['/transcriptions','≡','口播文案'],['/analyses','◇','文案分析'],['/write','✎','文案工厂'],['/reference-av','◈','音画学习'],['/creative-library','▤','生产素材库'],['/video-projects','▷','视频创作'],['/material-library','▩','整合素材库'],['/material-integration','▦','素材整合'],['/blogger-library','▤','讲解素材库'],['/blogger-explainer','▷','博主讲解'],['/outfit-library','▤','穿搭素材库'],['/model-outfits','▷','模特穿搭']],
+  nav:[['/accounts','◎','对标账号'],['/videos','▣','视频素材'],['/transcriptions','≡','口播文案'],['/analyses','◇','文案分析'],['/write','✎','文案工厂'],['/reference-av','◈','音画学习'],['/creative-library','▤','剧情素材库'],['/video-projects','▷','剧情模式'],['/material-library','▩','整合素材库'],['/material-integration','▦','整合模式'],['/blogger-library','▤','讲解素材库'],['/blogger-explainer','▷','讲解模式'],['/outfit-library','▤','混剪素材库'],['/model-outfits','▷','混剪模式']],
   page:1,size:10,
   uuid(){
     const crypto=globalThis.crypto;

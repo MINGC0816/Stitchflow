@@ -28,7 +28,8 @@
 .bl-card.is-selected{border-color:#18181b;box-shadow:0 0 0 1px #18181b}
 .bl-card.is-dup{opacity:.78;background:#fcfbf9;border-style:dashed}
 .bl-pic{position:relative;aspect-ratio:4/5;background:#141518;border-radius:8px;overflow:hidden;cursor:pointer}
-.bl-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .15s ease}
+.bl-pic img.is-mirrored,#detailVideo.is-mirrored{transform:scaleX(-1)}
 .bl-pic time{position:absolute;right:8px;bottom:8px;color:#fff;background:rgba(24,24,27,.82);padding:2px 8px;font-size:11px;border-radius:5px;font-variant-numeric:tabular-nums}
 .bl-kind-badge{position:absolute;left:32px;top:8px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;backdrop-filter:blur(4px);max-width:calc(100% - 42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bl-kind-badge.talking{background:rgba(24,24,27,.76);color:#f8fafc}
@@ -43,6 +44,9 @@
 .bl-pill.done{color:#157347;background:#ecfdf3;border:1px solid #cbead8}
 .bl-pill.running,.bl-pill.pending{color:#9a6700;background:#fffbeb;border:1px solid #fde68a}
 .bl-pill.failed{color:#b42318;background:#fef3f2;border:1px solid #fecdca}
+.bl-pill.off{color:#52525b;background:#f4f4f5;border:1px solid #e4e4e7}
+.bl-mirror-btn{cursor:pointer;font-family:inherit;transition:filter .12s}
+.bl-mirror-btn:hover{filter:brightness(.94)}
 .bl-snippet{background:#f7f6f3;border:1px solid #ece9e2;border-radius:7px;padding:7px 9px;box-sizing:border-box;cursor:pointer;transition:border-color .15s,background .15s}.bl-snippet:hover{border-color:#d4d0c7;background:#f2f0ea}.bl-snippet-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.5;height:3em;color:#3f3f46;word-break:break-word}
 .bl-actions{display:flex;gap:6px;margin-top:auto;padding-top:8px;border-top:1px solid #f2f0eb}
 .bl-actions button{flex:1;height:32px;padding:0 8px;font-size:12px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
@@ -59,7 +63,16 @@ dialog.bl-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
 .bl-space{flex:1}
 .bl-dlg-grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;margin-top:14px}
 @media(max-width:760px){.bl-dlg-grid{grid-template-columns:1fr}}
-.bl-dlg video{width:100%;max-height:60vh;background:#0f1012;border-radius:10px;object-fit:contain}
+.bl-vplayer{display:flex;flex-direction:column;background:#0f1012;border-radius:10px;overflow:hidden}
+.bl-vplayer:fullscreen{background:#090a0e;justify-content:center;align-items:center}
+.bl-vstage{position:relative;flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.bl-dlg video{display:block;width:100%;max-height:56vh;background:#0f1012;object-fit:contain}
+.bl-vplayer:fullscreen video{max-height:calc(100vh - 54px);width:auto;max-width:100vw}
+.bl-vctrl{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#18181b;color:#f4f4f5;font-size:12px;user-select:none}
+.bl-vctrl button{flex:0 0 auto;width:28px;height:28px;padding:0;border:none;border-radius:6px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;box-shadow:none}
+.bl-vctrl button:hover{background:rgba(255,255,255,.2)}
+.bl-vctrl input[type=range]{flex:1;min-width:60px;accent-color:#fff;cursor:pointer;height:4px;margin:0}
+.bl-vtime{font-variant-numeric:tabular-nums;color:#e4e4e7;white-space:nowrap;font-size:11.5px;min-width:70px;text-align:center}
 .bl-seg-list{max-height:60vh;overflow:auto;display:grid;gap:6px;padding-right:4px}
 .bl-seg{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid #ece9e2;border-radius:8px;background:#fafaf8;cursor:pointer;text-align:left;font-size:12.5px;line-height:1.45}
 .bl-seg:hover{border-color:#c7c3ba;background:#f3f1ec}
@@ -88,7 +101,7 @@ dialog.bl-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
           <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">集中管理全部口播讲解原片，可按门店、拍摄日期、转写状态或关键词筛选查看。</p>
         </div>
         <div class="page-actions">
-          <a class="page-link bl-act-btn" href="/blogger-explainer">前往博主讲解</a>
+          <a class="page-link bl-act-btn" href="/blogger-explainer">前往讲解模式</a>
           <button type="button" class="bl-act-btn" id="scanBtn">重新扫描</button>
           <button type="button" class="primary bl-act-btn" id="addBtn">+ 导入讲解素材</button>
         </div>
@@ -169,12 +182,22 @@ dialog.bl-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
       <small id="detailMeta" style="color:#64748b;font-size:12px"></small>
     </div>
     <div class="bl-space"></div>
+    <button type="button" id="toggleMirrorBtn" title="前置摄像头水平镜像翻正（不改动原片文件）">⇄ 镜像已翻正</button>
     <button type="button" id="retranscribeBtn">重新转写</button>
     <button type="button" class="primary" id="openExplainerBtn">打开当日整片精剪</button>
     <button type="button" data-close>关闭</button>
   </div>
   <div class="bl-dlg-grid">
-    <div><video id="detailVideo" controls playsinline></video></div>
+    <div class="bl-vplayer" id="detailPlayer">
+      <div class="bl-vstage" id="detailStage"><video id="detailVideo" playsinline preload="metadata"></video></div>
+      <div class="bl-vctrl">
+        <button type="button" id="dvPlay" title="播放 / 暂停">▶</button>
+        <span class="bl-vtime" id="dvTime">0:00 / 0:00</span>
+        <input type="range" id="dvSeek" min="0" max="1000" value="0" aria-label="播放进度">
+        <button type="button" id="dvMute" title="静音 / 取消静音">🔊</button>
+        <button type="button" id="dvFs" title="全屏播放">⛶</button>
+      </div>
+    </div>
     <div>
       <div style="font-size:13px;font-weight:600;margin-bottom:8px" id="detailSegHead">字级对齐逐句文稿（点击句子跳转试听）</div>
       <div id="detailSegs" class="bl-seg-list"></div>
@@ -182,7 +205,7 @@ dialog.bl-dlg::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
   </div>
 </dialog>
 
-<script src="/ui-common.js?v=bal20261217"></script>
+<script src="/ui-common.js?v=nav20261218"></script>
 <script>
 UI.setNav('/blogger-library', '讲解素材库');
 const $ = id => document.getElementById(id);
@@ -292,7 +315,7 @@ function render() {
       <div class="bl-pic">
         <input type="checkbox" class="bl-chk" ${isSel ? 'checked' : ''} aria-label="选择 ${item.name}">
         <span class="bl-kind-badge ${badgeCls}" title="${item.duplicate_note || badgeTxt}">${badgeTxt}</span>
-        <img src="${item.cover_url}" alt="${item.name}" loading="lazy">
+        <img src="${item.cover_url}" alt="${item.name}" loading="lazy" class="${item.mirror_fix !== false ? 'is-mirrored' : ''}">
         <time>${fmtDur(item.duration)}</time>
       </div>
       <div class="bl-body">
@@ -300,6 +323,7 @@ function render() {
         <small>${item.store} · ${item.shoot_date} · ${item.width}×${item.height}</small>
         <div class="bl-pills">
           ${statusPill(item)}
+          <button type="button" class="bl-pill bl-mirror-btn ${item.mirror_fix !== false ? 'done' : 'off'} js-mirror" title="点击切换水平镜像矫正（前置摄像头防反字）">${item.mirror_fix !== false ? '⇄ 已翻正' : '⇄ 原样'}</button>
           ${bmeta.export_status === 'done' ? '<span class="bl-pill done">当日已出片</span>' : ''}
         </div>
         <div class="bl-snippet" title="点击查看完整原片与口播文稿"><span class="bl-snippet-text">${isDup ? item.duplicate_note : (item.preview_text || (item.transcript_error ? '错误：' + item.transcript_error : '等待 GPU 语音转写…'))}</span></div>
@@ -317,6 +341,15 @@ function render() {
       updateBatchUI();
     };
     card.querySelector('.bl-pic').onclick = e => { if (e.target !== chk) openDetail(item.id, bmeta); };
+    card.querySelector('.js-mirror').onclick = async e => {
+      e.stopPropagation();
+      const next = item.mirror_fix === false;
+      try {
+        await req('/assets/' + encodeURIComponent(item.id) + '/mirror', {mirror_fix: next});
+        item.mirror_fix = next;
+        render();
+      } catch (err) { $('status').textContent = err.message; }
+    };
     card.querySelector('.js-detail').onclick = () => openDetail(item.id, bmeta);
     card.querySelector('.js-cut').onclick = () => openDateBatch(bmeta.store, bmeta.shoot_date, bmeta.project_id);
     card.querySelector('.js-del').onclick = () => deleteAssets([item]);
@@ -349,7 +382,13 @@ async function openDetail(aid, bmeta = null) {
     $('detailMeta').textContent = `${activeAsset.store} · ${activeAsset.shoot_date} · ${activeAsset.clip_label || ''} · ${fmtDur(activeAsset.duration)} · 检测到 ${activeAsset.silences?.length || 0} 处气口停顿`;
     $('openExplainerBtn').disabled = activeAsset.transcript_status !== 'done';
     const v = $('detailVideo');
+    const mirrored = activeAsset.mirror_fix !== false;
+    v.classList.toggle('is-mirrored', mirrored);
+    $('toggleMirrorBtn').textContent = mirrored ? '⇄ 镜像已翻正' : '⇄ 原样未翻转';
     v.src = activeAsset.preview_url;
+    $('dvSeek').value = '0';
+    $('dvPlay').textContent = '▶';
+    $('dvTime').textContent = `0:00 / ${fmtDur(activeAsset.duration)}`;
     const segs = activeAsset.segments || [];
     $('detailSegHead').textContent = `字级对齐逐句文稿 · 共 ${segs.length} 句（点击跳转试听）`;
     if (!segs.length) {
@@ -510,6 +549,54 @@ $('addBtn').onclick = () => {
   $('upProgress').style.color = '#157347';
   $('uploadDlg').showModal();
 };
+(function bindDetailPlayer() {
+  const v = $('detailVideo'), playBtn = $('dvPlay'), seek = $('dvSeek'), timeEl = $('dvTime'), muteBtn = $('dvMute'), fsBtn = $('dvFs'), stage = $('detailStage'), shell = $('detailPlayer');
+  let dragging = false;
+  const syncClock = () => {
+    const cur = Number.isFinite(v.currentTime) ? v.currentTime : 0;
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (activeAsset?.duration || 0);
+    timeEl.textContent = `${fmtDur(cur)} / ${fmtDur(dur)}`;
+    if (!dragging && dur > 0) seek.value = String(Math.round((cur / dur) * 1000));
+  };
+  const togglePlay = () => { if (v.paused) v.play().catch(()=>{}); else v.pause(); };
+  playBtn.onclick = togglePlay;
+  stage.onclick = togglePlay;
+  v.onplay = () => { playBtn.textContent = '⏸'; };
+  v.onpause = () => { playBtn.textContent = '▶'; };
+  v.onended = () => { playBtn.textContent = '▶'; };
+  v.onloadedmetadata = syncClock;
+  v.ontimeupdate = syncClock;
+  seek.oninput = () => {
+    dragging = true;
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (activeAsset?.duration || 0);
+    if (dur > 0) timeEl.textContent = `${fmtDur((Number(seek.value) / 1000) * dur)} / ${fmtDur(dur)}`;
+  };
+  seek.onchange = () => {
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (activeAsset?.duration || 0);
+    if (dur > 0) v.currentTime = (Number(seek.value) / 1000) * dur;
+    dragging = false;
+  };
+  muteBtn.onclick = () => { v.muted = !v.muted; muteBtn.textContent = v.muted ? '🔇' : '🔊'; };
+  fsBtn.onclick = () => {
+    if (document.fullscreenElement === shell) document.exitFullscreen().catch(()=>{});
+    else shell.requestFullscreen?.().catch(()=>{});
+  };
+})();
+
+$('toggleMirrorBtn').onclick = async () => {
+  if (!activeAsset) return;
+  const next = activeAsset.mirror_fix === false;
+  try {
+    const updated = await req('/assets/' + encodeURIComponent(activeAsset.id) + '/mirror', {mirror_fix: next});
+    activeAsset.mirror_fix = updated.mirror_fix;
+    const m = activeAsset.mirror_fix !== false;
+    $('detailVideo').classList.toggle('is-mirrored', m);
+    $('toggleMirrorBtn').textContent = m ? '⇄ 镜像已翻正' : '⇄ 原样未翻转';
+    const found = (catalog.items || []).find(x => x.id === activeAsset.id);
+    if (found) { found.mirror_fix = activeAsset.mirror_fix; render(); }
+  } catch (e) { $('status').textContent = e.message; }
+};
+
 $('retranscribeBtn').onclick = async () => {
   if (!activeAsset) return;
   await req('/transcribe', {id: activeAsset.id, force: true});

@@ -83,15 +83,21 @@ def _speed_material(materials: dict, speed: float) -> str:
 
 def _video_track(materials: dict, plan: dict, paths: dict, media_dir: Path) -> dict:
     segments, cursor = [], 0
+    copied_by_aid: dict[str, Path] = {}
+    default_vol = 0.0 if plan.get('video_mute') else 1.0
     for index, shot in enumerate(plan['shots']):
-        source = Path(paths[shot['asset_id']])
-        local = media_dir / f"{index:03d}-{source.name}"
-        if not local.exists():
-            shutil.copy2(source, local)
+        aid = shot['asset_id']
+        source = Path(paths[aid])
+        local = copied_by_aid.get(aid)
+        if local is None:
+            local = media_dir / f"{len(copied_by_aid):03d}-{source.name}"
+            if not local.exists():
+                shutil.copy2(source, local)
+            copied_by_aid[aid] = local
         mid = uid()
         duration_us = round(shot['frames'] * US / FPS)
         source_us = round((shot['source_end_ms'] - shot['source_start_ms']) * 1000)
-        width, height = plan['_sizes'].get(shot['asset_id']) or (plan['width'], plan['height'])
+        width, height = plan['_sizes'].get(aid) or (plan['width'], plan['height'])
         materials['videos'].append(dict(
             type='video', id=mid, material_id=mid, local_material_id=mid,
             material_name=local.name, path=str(local).replace('\\', '/'),
@@ -102,11 +108,12 @@ def _video_track(materials: dict, plan: dict, paths: dict, media_dir: Path) -> d
             crop_ratio='free', crop_scale=1.0, media_path='', audio_fade=None,
         ))
         speed = float(shot.get('playback_rate') or 1)
+        vol = round(float(shot.get('volume', default_vol)), 3)
         segments.append(dict(
             id=uid(), material_id=mid,
             target_timerange=dict(start=cursor, duration=duration_us),
             source_timerange=dict(start=shot['source_start_ms'] * 1000, duration=source_us),
-            speed=speed, volume=1.0, is_tone_modify=False,
+            speed=speed, volume=vol, is_tone_modify=False,
             extra_material_refs=[_speed_material(materials, speed)],
             clip=dict(alpha=1.0, flip=dict(horizontal=False, vertical=False), rotation=0.0,
                       scale=dict(x=1.0, y=1.0), transform=dict(x=0.0, y=0.0)),
@@ -382,7 +389,8 @@ def _build_draft(projects, project_id: str, folder: Path, name: str,
             work.mkdir(parents=True, exist_ok=True)
             narration, narration_report = voice.build(segments, projects.asset_root / 'narration_cache', work, fit_duration=True)
             spoken_end = voice.speech_end_ms(narration_report)
-            if spoken_end > 0 and plan.get('duration_ms', 0) >= 6000 and abs((spoken_end + voice.OUTRO_TAIL_MS) - plan['duration_ms']) >= 500:
+            # Never shrink edited shots when natural speech finishes earlier than the timeline; only expand if speech exceeds timeline.
+            if spoken_end > 0 and plan.get('duration_ms', 0) >= 6000 and (spoken_end + voice.OUTRO_TAIL_MS) - plan['duration_ms'] >= 500:
                 from app.video.video_export import fit_plan_to_duration
                 plan = fit_plan_to_duration(plan, spoken_end + voice.OUTRO_TAIL_MS)
             aligned = voice.aligned_cues(narration_report)
@@ -680,3 +688,126 @@ class JianyingDrafts:
                     created_at=time.strftime('%Y-%m-%d %H:%M:%S',
                                              time.localtime(job['created_at'])),
                     folder=folder, **result)
+
+
+class AsyncJianyingJobs:
+    """Reusable background Jianying draft packager for all Stitchflow video modes."""
+
+    def __init__(self, work_dir: Path, package_fn, download_url_fn, *, thread_name: str = 'jianying-pack', keep_archives: int = 12):
+        import threading
+        self.work_dir = Path(work_dir)
+        self.package_fn = package_fn
+        self.download_url_fn = download_url_fn
+        self.thread_name = thread_name
+        self.keep_archives = keep_archives
+        self.jobs: dict[str, dict] = {}
+        self.order: list[str] = []
+        self._lock = threading.Lock()
+        self._worker = None
+
+    def start(self, pid: str, body: dict | None = None) -> dict:
+        import threading
+        body = body if isinstance(body, dict) else {}
+        name = (str(body.get('name') or '').strip() or None)
+        quality = str(body.get('quality') or 'original').strip()
+        if quality not in ('original', 'preview'):
+            raise ValueError('工程包画质无效')
+        with self._lock:
+            for job in self.jobs.values():
+                if job['project_id'] == pid and job['status'] in ('queued', 'running'):
+                    return self._public(job)
+            jid = uid()
+            job = dict(
+                id=jid, project_id=pid, status='queued', stage='等待打包剪映草稿',
+                created_at=time.time(), result=None, error=None,
+                name=name, mode='package', quality=quality, archive=None,
+            )
+            self.jobs[jid] = job
+            self.order.append(jid)
+            for stale in self.order[:-20]:
+                old = self.jobs.pop(stale, None)
+                if old and old.get('archive'):
+                    try:
+                        Path(old['archive']).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            self.order = self.order[-20:]
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._work, daemon=True, name=self.thread_name)
+                self._worker.start()
+            return self._public(job)
+
+    def _work(self):
+        while True:
+            with self._lock:
+                job = next((j for j in self.jobs.values() if j['status'] == 'queued'), None)
+                if job is None:
+                    self._worker = None
+                    return
+                job['status'] = 'running'
+                job['stage'] = '正在生成多轨可编辑剪映草稿…'
+            try:
+                self.work_dir.mkdir(parents=True, exist_ok=True)
+                run_dir = self.work_dir / job['id'][:12]
+                run_dir.mkdir(parents=True, exist_ok=True)
+                archive, info = self.package_fn(
+                    job['project_id'], run_dir, job['name'], job.get('quality') == 'preview'
+                )
+                job['archive'] = str(archive)
+                result = dict(
+                    info,
+                    mode='package',
+                    size=archive.stat().st_size,
+                    download=self.download_url_fn(job['project_id'], job['id']),
+                )
+                job.update(result=result, status='done', stage='剪映工程包已生成')
+                self._prune_archives()
+            except Exception as error:
+                job.update(status='failed', stage='打包失败', error=str(error)[-800:])
+
+    def _prune_archives(self):
+        try:
+            active_dirs = {Path(j['archive']).parent for j in self.jobs.values() if j.get('archive')}
+            dirs = sorted(
+                [p for p in self.work_dir.iterdir() if p.is_dir()],
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            for old_dir in dirs[self.keep_archives:]:
+                if old_dir not in active_dirs:
+                    shutil.rmtree(old_dir, ignore_errors=True)
+        except Exception:
+            pass
+
+    def download(self, pid: str, jid: str) -> Path:
+        job = self.jobs.get(jid)
+        if job is None or job['project_id'] != pid:
+            raise LookupError('导出到剪映记录不存在')
+        if job['status'] != 'done' or not job.get('archive'):
+            raise ValueError('剪映工程包尚未生成')
+        p = Path(job['archive'])
+        if not p.is_file():
+            raise LookupError('工程包已过期，请重新生成')
+        return p
+
+    def get(self, pid: str, jid: str) -> dict:
+        job = self.jobs.get(jid)
+        if job is None or job['project_id'] != pid:
+            raise LookupError('导出到剪映记录不存在')
+        return self._public(job)
+
+    def list(self, pid: str) -> dict:
+        items = [self._public(j) for j in self.jobs.values() if j['project_id'] == pid]
+        items.sort(key=lambda x: x['created_at'], reverse=True)
+        return dict(items=items)
+
+    @staticmethod
+    def _public(job: dict) -> dict:
+        result = dict(job.get('result') or {})
+        folder = result.pop('folder', None)
+        return dict(
+            id=job['id'], project_id=job['project_id'], status=job['status'],
+            stage=job['stage'], error=job['error'],
+            created_at=time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(job['created_at'])),
+            folder=folder, **result,
+        )

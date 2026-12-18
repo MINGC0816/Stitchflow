@@ -360,8 +360,15 @@ def _pick_cover_clips(project: dict) -> list[tuple[int, dict]]:
     return picked
 
 
+def _brand_store(raw: str) -> str:
+    s = str(raw or '').strip()
+    if not s:
+        return ''
+    return s if s.lower().startswith('rare') else f'RaRe {s}'
+
+
 def _default_badge(project: dict) -> str:
-    store = str(project.get('store') or '').strip()
+    store = _brand_store(project.get('store') or '')
     outfit_n = _detect_outfit_count(project)
     if store and outfit_n >= 2:
         return f'{store} · {outfit_n}套实穿讲解'
@@ -758,6 +765,17 @@ class BloggerCovers:
             return None
         return path, (row['hash'] or aid)
 
+    def _clip_mirror_fix(self, project: dict, clip: dict) -> bool:
+        aid = clip.get('asset_id') or project.get('asset_id')
+        if not aid:
+            return True
+        with closing(self._connect()) as db:
+            cols = {r[1] for r in db.execute('PRAGMA table_info(assets)').fetchall()}
+            if 'mirror_fix' not in cols:
+                return True
+            row = db.execute('SELECT mirror_fix FROM assets WHERE id=?', (aid,)).fetchone()
+        return bool(row['mirror_fix']) if row else True
+
     def _pick_best_auto_frames(self, project: dict, want_count: int = 1) -> list[tuple[int, dict, int]]:
         """Select optimal still, crisp, full-person + full-garment frames (cached on disk)."""
         clips_all = (project.get('stats') or {}).get('clips') or []
@@ -892,8 +910,12 @@ class BloggerCovers:
                 if not info:
                     continue
                 path, fp = info
-                ident.append(('frame', fp, at))
-                imgs.append(self._extract_frame(path, fp, at))
+                mfix = self._clip_mirror_fix(project, c)
+                ident.append(('frame', fp, at, int(mfix)))
+                im = self._extract_frame(path, fp, at)
+                if mfix:
+                    im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                imgs.append(im)
             except Exception:
                 pass
         return ident, imgs
@@ -907,11 +929,11 @@ class BloggerCovers:
             key_sources.append(('upload', st.st_size, st.st_mtime_ns))
         elif cfg['source_mode'] == 'shot' and 0 <= cfg['shot_index'] < len(clips_all):
             c = clips_all[cfg['shot_index']]
-            key_sources.append(('shot', c.get('asset_id'), c.get('source_start_ms'), c.get('source_end_ms'), cfg.get('offset_ms')))
+            key_sources.append(('shot', c.get('asset_id'), c.get('source_start_ms'), c.get('source_end_ms'), cfg.get('offset_ms'), int(self._clip_mirror_fix(project, c))))
         if not key_sources:
             want_n = 2 if cfg['template'] == 'collage' else 1
             for _, c, at in self._pick_best_auto_frames(project, want_count=want_n):
-                key_sources.append(('auto-cv', COVER_AUTO_VERSION, c.get('asset_id'), at))
+                key_sources.append(('auto-cv', COVER_AUTO_VERSION, c.get('asset_id'), at, int(self._clip_mirror_fix(project, c))))
         return key_sources
 
     def _render_to_file(self, project: dict, cfg: dict, w: int, h: int, out_path: Path, quality: int = 92) -> None:

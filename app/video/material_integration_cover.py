@@ -71,8 +71,15 @@ def _pick_cover_shots(plan: dict) -> list[tuple[int, dict]]:
     return picked
 
 
+def _brand_store(raw: str) -> str:
+    s = str(raw or '').strip()
+    if not s:
+        return ''
+    return s if s.lower().startswith('rare') else f'RaRe {s}'
+
+
 def _default_badge(plan: dict) -> str:
-    store = str(plan.get('store_name') or '').strip()
+    store = _brand_store(plan.get('store_name') or '')
     outfit_n = int(plan.get('outfit_count') or len(plan.get('outfits') or []) or 0)
     if store and outfit_n >= 2:
         return f'{store} · {outfit_n}套实拍配货'

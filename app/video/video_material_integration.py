@@ -721,7 +721,7 @@ def confirmed_shots(rows, aspect, target_ms, max_shot_ms, max_outfits, *, use_st
     for row in rows:
         stage = row.get('confirmed_stage')
         batch, outfit = row.get('shoot_batch'), row.get('outfit_id')
-        if stage not in FLOW or not batch or not outfit or row.get('orientation') != orientation:
+        if stage not in FLOW or not batch or not outfit:
             continue
         batches.setdefault(batch, {}).setdefault(outfit, {}).setdefault(stage, []).append(row)
     choices = []
@@ -734,6 +734,7 @@ def confirmed_shots(rows, aspect, target_ms, max_shot_ms, max_outfits, *, use_st
             for stage in stages:
                 preferred = LAISEN_STYLE['pick_target_ms'] if stage == 'pick' and use_style else max_shot_ms
                 candidates = sorted(groups[stage], key=lambda row: (
+                    0 if row.get('orientation') == orientation else 1,
                     abs((row['end_ms']-row['start_ms']) - preferred), row['asset_id'], row['start_ms']))
                 for row in candidates:
                     shot = cut(row, row['end_ms'] - row['start_ms'])
@@ -844,17 +845,96 @@ def _garment_tokens(garments):
     return tokens
 
 
+_PICK_RACK_RE = re.compile(r'衣架|挂杆|悬挂|挂着|取拿|挑款|挑衣|取下|取出|拨选')
+_TABLE_FOLD_RE = re.compile(r'平铺|铺在|铺开|台面|桌面|叠衣|折叠')
+
+
+def _pick_stage_best_window(u_dict, stage, dur, production=None, asset_id=None):
+    """Select the highlight window that truly matches the target stage (e.g. rack pick vs table fold)."""
+    if not u_dict:
+        return None
+    bw = u_dict.get('best_window') or {}
+    hls = u_dict.get('highlights') or []
+    if u_dict.get('confirmed'):
+        bs, be = int(bw.get('start_ms') or 0), int(bw.get('end_ms') or 0)
+        if 0 <= bs < be <= dur and (be - bs) >= MIN_SHOT_MS:
+            return bs, be, bw.get('reason') or '人工确认精华区间', bool(bw.get('speech_snapped'))
+
+    cands = []
+    for h in hls:
+        hs, he = int(h.get('start_ms') or 0), int(h.get('end_ms') or 0)
+        if 0 <= hs < he <= dur and (he - hs) >= MIN_SHOT_MS:
+            cands.append((hs, he, float(h.get('score') or 0.8), str(h.get('description') or ''), False))
+    bs, be = int(bw.get('start_ms') or 0), int(bw.get('end_ms') or 0)
+    if 0 <= bs < be <= dur and (be - bs) >= MIN_SHOT_MS:
+        cands.append((bs, be, 0.90, str(bw.get('reason') or ''), bool(bw.get('speech_snapped'))))
+
+    if not cands:
+        return None
+
+    if stage == 'pick':
+        def pick_score(c):
+            hs, he, sc, desc, _snapped = c
+            has_rack = bool(_PICK_RACK_RE.search(desc))
+            has_table = bool(_TABLE_FOLD_RE.search(desc))
+            adj = sc + (0.35 if has_rack else 0.0) - (0.30 if (has_table and not has_rack) else 0.0)
+            if dur >= 30000 and hs <= 22000:
+                adj += 0.12
+            return adj
+        best = max(cands, key=pick_score)
+        if dur >= 30000 and best[0] > 25000 and not _PICK_RACK_RE.search(best[3]):
+            init_s, init_e = 1500, min(dur, 7000)
+            snapped = False
+            if production is not None and asset_id:
+                try:
+                    from app.production.material_understanding import snap_window_to_speech, _speech_info
+                    sp = _speech_info(production.store, asset_id, dur)
+                    if sp.get('runs'):
+                        init_s, init_e, snapped = snap_window_to_speech(init_s, init_e, dur, sp)
+                except Exception:
+                    pass
+            return init_s, init_e, '配货前段衣架挑款区间', snapped
+        s0, e0, snapped = best[0], best[1], best[4]
+        if not snapped and production is not None and asset_id:
+            try:
+                from app.production.material_understanding import snap_window_to_speech, _speech_info
+                sp = _speech_info(production.store, asset_id, dur)
+                if sp.get('runs'):
+                    s0, e0, snapped = snap_window_to_speech(s0, e0, dur, sp)
+            except Exception:
+                pass
+        return s0, e0, best[3] or '配货衣架精华区间', snapped
+
+    if stage == 'fold':
+        def fold_score(c):
+            hs, he, sc, desc, _snapped = c
+            has_table = bool(_TABLE_FOLD_RE.search(desc))
+            has_rack = bool(_PICK_RACK_RE.search(desc))
+            return sc + (0.20 if has_table else 0.0) - (0.25 if (has_rack and not has_table) else 0.0)
+        best = max(cands, key=fold_score)
+        s0, e0, snapped = best[0], best[1], best[4]
+        if not snapped and production is not None and asset_id:
+            try:
+                from app.production.material_understanding import snap_window_to_speech, _speech_info
+                sp = _speech_info(production.store, asset_id, dur)
+                if sp.get('runs'):
+                    s0, e0, snapped = snap_window_to_speech(s0, e0, dur, sp)
+            except Exception:
+                pass
+        return s0, e0, best[3] or '桌面整理精华区间', snapped
+
+    if 0 <= bs < be <= dur and (be - bs) >= MIN_SHOT_MS:
+        return bs, be, bw.get('reason') or '视觉理解精华区间', bool(bw.get('speech_snapped'))
+    best = max(cands, key=lambda c: c[2])
+    return best[0], best[1], best[3] or '视觉理解精华区间', best[4]
+
+
 def library_day_rows(production, store_id, day, *, draft=False):
     """Build confirmed-compatible POV stage rows directly from 整合素材库 (material_tags + understanding + pairs).
 
-    Merges any already-archived confirmed pick/fold pairs for the day with library pack clips when available,
-    so users can integrate directly from 整合素材库 without hand-creating 核对清单.json on disk.
+    Respects explicit outfit folders (第一套~第六套) for pick/fold/pack binding so every outfit's
+    three stages stay strictly aligned.
     """
-    archived = archive_rows(production, store_id, day)
-    needed = FLOW[:2] if draft else FLOW
-    if archived and all(any(r.get('stage') == st for r in archived) for st in needed):
-        return archived
-
     with production.store.connect() as db:
         u_table = db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='material_visual_understanding'"
@@ -862,9 +942,22 @@ def library_day_rows(production, store_id, day, *, draft=False):
         u_map = {}
         if u_table:
             for ur in db.execute(
-                'SELECT asset_id, stage, garments_json, best_window_json, visual_summary FROM material_visual_understanding'
+                'SELECT asset_id, stage, garments_json, best_window_json, highlights_json, visual_summary, confirmed, status FROM material_visual_understanding'
             ).fetchall():
-                u_map[ur['asset_id']] = ur
+                try:
+                    bw = json.loads(ur['best_window_json'] or '{}')
+                except Exception:
+                    bw = {}
+                try:
+                    hls = json.loads(ur['highlights_json'] or '[]')
+                except Exception:
+                    hls = []
+                u_map[ur['asset_id']] = dict(
+                    stage=ur['stage'], garments_json=ur['garments_json'],
+                    best_window=bw, highlights=hls,
+                    visual_summary=ur['visual_summary'],
+                    confirmed=bool(ur['confirmed']), status=ur['status'],
+                )
         sql = """
             SELECT a.id, a.name, a.path, a.category, a.metadata,
                    t.stage, t.shoot_date, t.shoot_ts, t.garments, t.note
@@ -877,6 +970,12 @@ def library_day_rows(production, store_id, day, *, draft=False):
             ORDER BY COALESCE(t.shoot_ts, 0), a.name
         """
         raw_rows = db.execute(sql, (store_id, day, POV_CATEGORY)).fetchall()
+
+    has_explicit_outfits = any(json.loads(r['metadata'] or '{}').get('outfit_index') for r in raw_rows)
+    archived = [] if has_explicit_outfits else archive_rows(production, store_id, day)
+    needed = FLOW[:2] if draft else FLOW
+    if archived and all(any(r.get('stage') == st for r in archived) for st in needed):
+        return archived
 
     by_stage = {'pick': [], 'fold': [], 'pack': []}
     by_id = {}
@@ -899,15 +998,10 @@ def library_day_rows(production, store_id, day, *, draft=False):
                 pass
         start_ms, end_ms = 0, dur
         has_bw = False
-        if u is not None:
-            try:
-                bw = json.loads(u['best_window_json'] or '{}')
-                bs, be = int(bw.get('start_ms') or 0), int(bw.get('end_ms') or 0)
-                if 0 <= bs < be <= dur and (be - bs) >= MIN_SHOT_MS:
-                    start_ms, end_ms = bs, be
-                    has_bw = True
-            except Exception:
-                pass
+        picked_win = _pick_stage_best_window(u, stage, dur, production, r['id']) if u is not None else None
+        if picked_win is not None:
+            start_ms, end_ms = picked_win[0], picked_win[1]
+            has_bw = True
         if not has_bw:
             stage_cap = {'pick': 5500, 'fold': 11000, 'pack': 6500}.get(stage, 8000)
             if dur > stage_cap + 1000:
@@ -936,13 +1030,14 @@ def library_day_rows(production, store_id, day, *, draft=False):
             stage=stage,
             shoot_date=day,
             shoot_ts=int(r['shoot_ts'] or 0),
+            outfit=meta.get('outfit') or '',
+            outfit_index=meta.get('outfit_index'),
             garments=garments,
             text=(u['visual_summary'] if u is not None and u['visual_summary'] else (r['note'] or r['name'])),
         )
         by_stage[stage].append(item)
         by_id[r['id']] = item
 
-    # Prefer archived pick+fold pairs if archive already verified pick & fold for this day
     archived_by_outfit = {}
     for ar in archived:
         if ar.get('stage') in ('pick', 'fold'):
@@ -956,10 +1051,9 @@ def library_day_rows(production, store_id, day, *, draft=False):
     outfit_triples = []
     if archived_pairs:
         for idx, (oid, p_row, f_row) in enumerate(archived_pairs, 1):
-            outfit_triples.append((oid, dict(p_row), dict(f_row)))
+            outfit_triples.append((idx, oid, dict(p_row), dict(f_row)))
     else:
         used_pick, used_fold = set(), set()
-        # Step 1: Read existing non-rejected material_pairs directly from SQLite (including hero-aligned windows)
         pair_list = []
         with production.store.connect() as db:
             has_pairs = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='material_pairs'").fetchone()
@@ -980,63 +1074,92 @@ def library_day_rows(production, store_id, day, *, draft=False):
                 pr, fr = dict(p_row), dict(f_row)
                 if pair.get('pick_start_ms') is not None and pair.get('pick_end_ms'):
                     ps, pe = int(pair['pick_start_ms']), int(pair['pick_end_ms'])
-                    if 0 <= ps < pe <= pr['duration_ms'] and (pe - ps) >= MIN_SHOT_MS:
+                    # 若已有更靠前的衣架挑款精华区间，避免被后半段桌面旧对齐区间覆盖
+                    cur_ps = int(pr.get('start_ms') or 0)
+                    keep_rack = (pr['duration_ms'] >= 30000 and cur_ps <= 22000 and ps > 25000)
+                    if not keep_rack and 0 <= ps < pe <= pr['duration_ms'] and (pe - ps) >= MIN_SHOT_MS:
                         pr['start_ms'], pr['end_ms'], pr['hero_aligned'] = ps, pe, True
                 if pair.get('fold_start_ms') is not None and pair.get('fold_end_ms'):
                     fs, fe = int(pair['fold_start_ms']), int(pair['fold_end_ms'])
                     if 0 <= fs < fe <= fr['duration_ms'] and (fe - fs) >= MIN_SHOT_MS:
                         fr['start_ms'], fr['end_ms'], fr['hero_aligned'] = fs, fe, True
-                oid = f"款式{len(outfit_triples) + 1}"
+                oi = pr.get('outfit_index') or fr.get('outfit_index') or pair.get('outfit_index') or (len(outfit_triples) + 1)
+                oid = f"款式{int(oi):02d}"
                 if pair.get('anchor_garment'):
-                    oid = f"款式{len(outfit_triples) + 1} · {pair['anchor_garment'][:18]}"
-                outfit_triples.append((oid, pr, fr))
+                    oid = f"款式{int(oi):02d} · {pair['anchor_garment'][:18]}"
+                outfit_triples.append((int(oi), oid, pr, fr))
 
-        # Step 2: Match remaining pick & fold clips by garment overlap + chronological shoot_ts proximity
         rem_picks = [r for r in by_stage['pick'] if r['asset_id'] not in used_pick]
         rem_folds = [r for r in by_stage['fold'] if r['asset_id'] not in used_fold]
         for p_row in rem_picks:
             if not rem_folds:
                 break
+            p_oi = p_row.get('outfit_index')
             p_toks = _garment_tokens(p_row.get('garments'))
-            best_i = 0
+            best_i = None
             best_score = -1e18
             for i, f_row in enumerate(rem_folds):
+                f_oi = f_row.get('outfit_index')
+                if p_oi and f_oi and p_oi != f_oi:
+                    continue
                 f_toks = _garment_tokens(f_row.get('garments'))
                 overlap = len(p_toks & f_toks)
                 dt = f_row['shoot_ts'] - p_row['shoot_ts']
-                # Prefer fold filmed shortly after pick; penalize large gaps or reverse order
                 if 0 <= dt <= 3600_000:
                     time_score = 10.0 - dt / 360_000.0
                 elif dt > 0:
                     time_score = max(-5.0, 2.0 - dt / 7200_000.0)
                 else:
                     time_score = -6.0 - abs(dt) / 3600_000.0
-                score = overlap * 20.0 + time_score - i * 0.05
+                same_bonus = 100.0 if (p_oi and f_oi and p_oi == f_oi) else 0.0
+                score = same_bonus + overlap * 20.0 + time_score - i * 0.05
                 if score > best_score:
                     best_score = score
                     best_i = i
+            if best_i is None:
+                continue
             f_row = rem_folds.pop(best_i)
-            outfit_triples.append((f'款式{len(outfit_triples) + 1}', dict(p_row), dict(f_row)))
+            oi = p_oi or f_row.get('outfit_index') or (len(outfit_triples) + 1)
+            outfit_triples.append((int(oi), f'款式{int(oi):02d}', dict(p_row), dict(f_row)))
 
     if not outfit_triples:
         return []
+
+    outfit_triples.sort(key=lambda t: (t[0] or 999, t[1]))
 
     packs = [dict(r) for r in by_stage['pack']]
     if not draft and not packs:
         return []
 
-    rows = []
-    usable_count = len(outfit_triples) if draft else min(len(outfit_triples), len(packs))
-    if not draft and usable_count < len(outfit_triples) and packs:
-        usable_count = min(len(outfit_triples), len(packs))
+    packs_by_oi = {}
+    fallback_packs = []
+    for pk in packs:
+        poi = pk.get('outfit_index')
+        if poi and int(poi) not in packs_by_oi:
+            packs_by_oi[int(poi)] = pk
+        else:
+            fallback_packs.append(pk)
 
-    for idx in range(usable_count):
-        oid, p_row, f_row = outfit_triples[idx]
+    used_pack_ids = set()
+    rows = []
+    for oi, oid, p_row, f_row in outfit_triples:
+        pk = None
+        if not draft:
+            if oi and int(oi) in packs_by_oi and packs_by_oi[int(oi)]['asset_id'] not in used_pack_ids:
+                pk = dict(packs_by_oi[int(oi)])
+                used_pack_ids.add(pk['asset_id'])
+            else:
+                for cand in fallback_packs:
+                    if cand['asset_id'] not in used_pack_ids:
+                        pk = dict(cand)
+                        used_pack_ids.add(pk['asset_id'])
+                        break
+            if pk is None:
+                continue
         for st, item in (('pick', p_row), ('fold', f_row)):
             item.update(stage=st, confirmed_stage=st, shoot_batch=day, outfit_id=oid)
             rows.append(item)
-        if not draft:
-            pk = dict(packs[idx])
+        if not draft and pk is not None:
             pk.update(stage='pack', confirmed_stage='pack', shoot_batch=day, outfit_id=oid)
             rows.append(pk)
     return rows
@@ -1062,36 +1185,45 @@ def _apply_understanding_and_style(production, shots, style_template, max_shot_m
     }
     umap = understanding.get_many(list({s['asset_id'] for s in shots}))
     updated = []
-    cursor = 0
+    frame_cursor = 0
     for s in shots:
         shot = dict(s)
         u = umap.get(shot['asset_id'])
         if u and u.get('status') == 'done':
-            bw = u.get('best_window') or {}
             cap = stage_caps.get(shot['stage'], max_shot_ms)
             cur_len = int(shot['source_end_ms']) - int(shot['source_start_ms'])
-            bw_s, bw_e = bw.get('start_ms'), bw.get('end_ms')
-            if isinstance(bw_s, int) and isinstance(bw_e, int) and bw_e - bw_s >= 1000:
-                # Use understood highlight window when confirmed OR when the raw clip drags past stage cap
+            dur_total = int(shot.get('duration_ms') or shot.get('source_end_ms') or 0)
+            try:
+                asset_meta = production.asset(shot['asset_id'])['metadata']
+                dur_total = max(dur_total, int(asset_meta.get('duration_ms') or 0))
+            except Exception:
+                pass
+            picked = _pick_stage_best_window(u, shot['stage'], max(dur_total, int(shot['source_end_ms'])), production, shot['asset_id'])
+            if picked is not None:
+                bw_s, bw_e, bw_reason, is_snapped = picked
                 if u.get('confirmed') or cur_len > cap + 1500:
                     ns = max(0, bw_s)
                     ne = bw_e
-                    if ne - ns > cap + 1500 and not bw.get('speech_snapped'):
+                    if ne - ns > cap + 1500 and not is_snapped:
                         ne = ns + cap
                     shot['source_start_ms'] = ns
                     shot['source_end_ms'] = ne
-                    shot['shot_ms'] = ne - ns
-                    shot['highlight_reason'] = bw.get('reason') or '视觉理解精华区间'
+                    shot['highlight_reason'] = bw_reason
         rate = float(shot.get('edit_speed') or 1.0)
         raw_dur = max(200, int(shot['source_end_ms']) - int(shot['source_start_ms']))
-        dur_ms = max(200, int(round(raw_dur / rate)))
-        frames = max(1, encoding.frame_at(cursor + dur_ms) - encoding.frame_at(cursor))
-        shot['shot_ms'] = raw_dur
+        frames = max(1, round(raw_dur * 30 / 1000 / rate))
+        tl_start = round(frame_cursor * 1000 / 30)
+        frame_cursor += frames
+        tl_end = round(frame_cursor * 1000 / 30)
+        dur_ms = tl_end - tl_start
+        shot['shot_ms'] = dur_ms
         shot['duration_ms'] = dur_ms
         shot['frames'] = frames
-        shot['timeline_start_ms'] = cursor
-        shot['timeline_end_ms'] = cursor + dur_ms
-        cursor += dur_ms
+        shot['start_ms'] = tl_start
+        shot['end_ms'] = tl_end
+        shot['timeline_start_ms'] = tl_start
+        shot['timeline_end_ms'] = tl_end
+        shot['playback_rate'] = raw_dur * 30 / 1000 / frames
         updated.append(shot)
     return updated
 
@@ -1107,33 +1239,43 @@ def _apply_interleaved_layout(shots, group_size=2):
     if not outfit_order:
         return shots
     reordered = []
-    pack_idx = 0
+    used_pack_ids = set()
     for i in range(0, len(outfit_order), group_size):
         chunk = set(outfit_order[i:i + group_size])
         reordered.extend(s for s in picks if s.get('outfit_index') in chunk)
         reordered.extend(s for s in others if s.get('outfit_index') in chunk)
         reordered.extend(s for s in folds if s.get('outfit_index') in chunk)
-        # Interleave one packing clip after each round when multiple packing clips exist
-        if pack_idx < len(packs) and (i + group_size < len(outfit_order)):
-            if len(packs) > 1:
-                reordered.append(packs[pack_idx])
-                pack_idx += 1
-    # Append any remaining unmatched picks/folds and remaining packing clips as finale
+        # 每轮结束后紧接本轮套装对应的打包镜头，保证每轮起承转合一一对应
+        chunk_packs = [s for s in packs if s.get('outfit_index') in chunk and id(s) not in used_pack_ids]
+        for pk in chunk_packs:
+            reordered.append(pk)
+            used_pack_ids.add(id(pk))
     used_ids = {id(s) for s in reordered}
     for s in picks + others + folds:
         if id(s) not in used_ids:
             reordered.append(s)
-    reordered.extend(packs[pack_idx:])
-    cursor = 0
+    for pk in packs:
+        if id(pk) not in used_pack_ids:
+            reordered.append(pk)
+    frame_cursor = 0
     out = []
     for s in reordered:
         shot = dict(s)
-        dur = int(shot['duration_ms'])
-        frames = max(1, encoding.frame_at(cursor + dur) - encoding.frame_at(cursor))
+        raw_dur = max(200, int(shot['source_end_ms']) - int(shot['source_start_ms']))
+        rate = float(shot.get('edit_speed') or 1.0)
+        frames = max(1, round(raw_dur * 30 / 1000 / rate))
+        tl_start = round(frame_cursor * 1000 / 30)
+        frame_cursor += frames
+        tl_end = round(frame_cursor * 1000 / 30)
+        dur_ms = tl_end - tl_start
         shot['frames'] = frames
-        shot['timeline_start_ms'] = cursor
-        shot['timeline_end_ms'] = cursor + dur
-        cursor += dur
+        shot['duration_ms'] = dur_ms
+        shot['shot_ms'] = dur_ms
+        shot['start_ms'] = tl_start
+        shot['end_ms'] = tl_end
+        shot['timeline_start_ms'] = tl_start
+        shot['timeline_end_ms'] = tl_end
+        shot['playback_rate'] = raw_dur * 30 / 1000 / frames
         out.append(shot)
     return out
 
@@ -1275,6 +1417,22 @@ def verify_shot(path, frames, width, height, audio=True):
         raise ValueError('原声音轨缺失或与画面不同步')
 
 
+def _decodable_audio_map(source):
+    """Return ffmpeg stream specifier (e.g. '0:a:1') for first decodable audio stream, skipping Apple 'apac'."""
+    try:
+        raw = run([binary('ffprobe'), '-v', 'error', '-select_streams', 'a',
+                   '-show_entries', 'stream=codec_name,codec_tag_string', '-of', 'json', str(source)], 30)
+        streams = json.loads(raw).get('streams') or []
+        for idx, st in enumerate(streams):
+            cname = str(st.get('codec_name') or '').strip().lower()
+            ctag = str(st.get('codec_tag_string') or '').strip().lower()
+            if cname and cname not in ('none', 'apac') and ctag != 'apac':
+                return f'0:a:{idx}'
+        return None
+    except Exception:
+        return '0:a:0'
+
+
 def render_shot(source, info, tone, shot, width, height, target, *, preview=False, pcm=False):
     """One shot: project frame rules, original audio. preview = small and fast; pcm = lossless intermediate for zero-drift concat."""
     seconds = shot['frames'] / 30
@@ -1295,7 +1453,7 @@ def render_shot(source, info, tone, shot, width, height, target, *, preview=Fals
     args = [binary('ffmpeg'), '-nostdin', '-v', 'error', '-y',
             '-ss', '%.3f' % (shot['source_start_ms'] / 1000), '-t', '%.3f' % source_seconds,
             '-i', str(source)]
-    audio = '0:a:0' if info.get('has_audio') else None
+    audio = _decodable_audio_map(source) if info.get('has_audio') else None
     if audio is None:
         args += ['-f', 'lavfi', '-t', '%.3f' % seconds, '-i', 'anullsrc=r=48000:cl=stereo']
     if rate != 1:
@@ -1348,6 +1506,13 @@ class MaterialIntegration:
         self.styles = EditingStyleTemplateStore(self.store)
         from app.video.material_integration_cover import MaterialIntegrationCovers
         self.covers = MaterialIntegrationCovers(self)
+        from app.video.video_jianying import AsyncJianyingJobs
+        self.jianying_jobs = AsyncJianyingJobs(
+            self.root / 'jianying_packages',
+            self.jianying_package,
+            lambda pid, jid: f'/api/material-integration/plans/{pid}/jianying-drafts/{jid}/download',
+            thread_name='mi-jianying',
+        )
         with self.store.connect(True) as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS material_integration_plans(
@@ -1649,8 +1814,9 @@ class MaterialIntegration:
                 temporary.replace(cache)
             return result
 
-    def jianying(self, pid, work):
+    def jianying_package(self, pid, work, name=None, use_preview=False):
         from app.video import video_jianying
+        import shutil
 
         plan = self.get(pid)
         self._require_pov(plan)
@@ -1662,14 +1828,37 @@ class MaterialIntegration:
         for shot in plan['shots']:
             aid = shot['asset_id']
             if aid not in paths:
-                paths[aid] = self.production.path(self.production.asset(aid)['path'])
-                info = probe(paths[aid])
+                asset = self.production.asset(aid)
+                source = self.production.path(asset['path'])
+                prev_rel = asset.get('preview_path') or asset.get('preview')
+                if use_preview and prev_rel:
+                    try:
+                        cand = self.production.path(prev_rel)
+                        if cand.is_file():
+                            source = cand
+                    except Exception:
+                        pass
+                paths[aid] = source
+                info = probe(source)
                 sizes[aid] = (info['width'], info['height'])
                 durations[aid] = info['duration_ms']
             shot['source_duration_ms'] = durations[aid]
-        name = f"素材整合-{plan['store_name']}-{pid[:8]}"
-        archive, _ = video_jianying.package_draft(work, name, lambda folder, title:
-            video_jianying.write_draft(plan, paths, sizes, folder, title))
+        draft_name = name or f"素材整合-{plan['store_name']}-{pid[:8]}"
+
+        def _build(folder, title):
+            built = video_jianying.write_draft(plan, paths, sizes, folder, title)
+            try:
+                cov_path, _ = self.covers.render(pid, thumb=False)
+                if cov_path and cov_path.is_file():
+                    shutil.copy2(cov_path, folder / 'draft_cover.jpg')
+            except Exception:
+                pass
+            return built
+
+        return video_jianying.package_draft(work, draft_name, _build, use_preview=use_preview)
+
+    def jianying(self, pid, work):
+        archive, _ = self.jianying_package(pid, work)
         return archive
 
     # ---- export ----------------------------------------------------------
@@ -1815,17 +2004,7 @@ class MaterialIntegration:
             return None, 0, failures, False
 
         def _cover_overlay_graph(base_label):
-            if total >= 90:
-                hold_s, slide_s = 0.45, 0.35
-                cframes = int(round((hold_s + slide_s) * 30))
-                u = f"clip((t-{hold_s:.3f})/{slide_s:.3f},0,1)"
-                y_expr = f"-{height}*(({u})*({u})*(3-2*({u})))"
-                return (
-                    f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height},setsar=1,format=yuv420p,"
-                    f"loop=loop={cframes - 1}:size=1:start=0,setpts=N/30/TB[cov];"
-                    f"[{base_label}][cov]overlay=x=0:y='{y_expr}':eof_action=pass:shortest=0,format=yuv420p[vout]"
-                )
+            # 0.10s (3帧) 利落直切进正文，保留首帧封面且不遮挡开头动作与人声
             return (
                 f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
                 f"crop={width}:{height},setsar=1,format=yuv420p[cov];"
@@ -1912,7 +2091,7 @@ class MaterialIntegration:
                     music_inputs, bed = voice.music_bed(music, round(exact_s * 1000), 1)
                     voice_chain = f'[0:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample={voice.SAMPLE_RATE},aformat=channel_layouts=stereo,asetpts=N/SR/TB'
                     duck = 'sidechaincompress=threshold=0.05:ratio=2.4:attack=25:release=320:knee=4'
-                    graph = f'{bed};{voice_chain},asplit=2[v][key];[m]volume=-3dB[mlow];[mlow][key]{duck}[duck];[v][duck]amix=inputs=2:normalize=0,alimiter=limit=0.95,atrim=0:{seconds},asetpts=N/SR/TB[a]'
+                    graph = f'{bed};{voice_chain},asplit=2[v][key];[m]volume=-6dB[mlow];[mlow][key]{duck}[duck];[v][duck]amix=inputs=2:normalize=0,alimiter=limit=0.95,atrim=0:{seconds},asetpts=N/SR/TB[a]'
                     run([binary('ffmpeg'), '-nostdin', '-v', 'error', '-y', '-i', str(output), *music_inputs,
                          '-filter_complex', graph, '-map', '0:v:0', '-map', '[a]',
                          '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', str(voice.SAMPLE_RATE),

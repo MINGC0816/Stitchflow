@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import re
 import shutil
 import sqlite3
@@ -37,6 +38,9 @@ PEOPLE_BROLL_CUES = re.compile(
 )
 NO_PEOPLE_BROLL_CUES = re.compile(r'空镜|无人|无人物|纯陈列|静止陈列')
 FIXED_OUTFITS = ('第一套', '第二套', '第三套', '第四套', '第五套')
+OUTFIT_STAGES = (1, 2, 3)            # 每套专属：01 衣服展示(必传)、02 衣服熨烫(选传)、03 衣服打包(必传)
+OUTFIT_REQUIRED_STAGES = (1, 3)      # 每套必传：衣服展示 + 衣服打包
+BATCH_SHARED_STAGES = (4, 5)         # 批次(日期)共用：04 顾客付款、05 顾客离店
 STAGE_FOLDERS = {
     1: '01_衣服展示',
     2: '02_衣服熨烫',
@@ -44,6 +48,8 @@ STAGE_FOLDERS = {
     4: '04_顾客付款',
     5: '05_顾客离店',
 }
+OUTFIT_STAGE_FOLDER_SET = {STAGE_FOLDERS[s] for s in OUTFIT_STAGES}
+BATCH_SHARED_FOLDER_SET = {STAGE_FOLDERS[s] for s in BATCH_SHARED_STAGES}
 EXT = {'.mov', '.mp4', '.m4v', '.webm', '.mkv'}
 PREFIX = '/api/creative-library/'
 scan_lock = threading.Lock()
@@ -66,7 +72,7 @@ CAREER_HINTS = {
     '老师': ('教师', '课堂', '班主任', '教学', '公开课', '上课', '校园', '讲台'),
     '教授': ('大学', '高校', '讲课', '学术', '校园', '学院'),
     '创业': ('出镜', '博主', '拍摄', '自媒体', '账号', '内容', '工作室'),
-    '上班族': ('通勤', '办公室', '职场', '打工', '写字楼', '白领'),
+    '上班族': ('上班', '下班', '通勤', '办公室', '职场', '打工', '打工人', '写字楼', '白领', '工位', '工作日'),
     '体制': ('公务员', '单位', '机关', '体制内', '政务', '事业单位'),
     '国企': ('央企', '单位', '通勤', '职场', '部门'),
     '律师': ('律所', '开庭', '法务', '顾问', '委托人'),
@@ -88,7 +94,7 @@ CAREER_ROLE_STEMS = (
 CAREER_CLUSTERS = (
     ('design', ('空间规划师', '空间灯光师', '规划师', '灯光师', '设计师', '建筑师', '室内设计', '软装设计', '空间设计', '主案设计')),
     ('edu', ('中学老师', '高中老师', '小学老师', '大学老师', '大学教授', '行业导师', '老师', '教师', '教授', '导师', '讲师', '班主任', '课堂', '讲台')),
-    ('corp', ('上班族', '国企', '体制内中层', '税务管理', '律师', 'gap的职业经理人', '白领', '公务员', '体制内', '央企', '事业单位', '财务', '审计', '税务', '律所', '法务', '经理', '高管', '写字楼')),
+    ('corp', ('上班族', '上班', '下班', '通勤', '职场', '办公室', '打工', '打工人', '国企', '体制内中层', '税务管理', '律师', 'gap的职业经理人', '白领', '公务员', '体制内', '央企', '事业单位', '财务', '审计', '税务', '律所', '法务', '经理', '高管', '写字楼')),
     ('biz', ('自媒体创业', '医美老板', '连锁饭店老板', '自媒体', '博主', '创业', '主理人', '老板', '店长')),
     ('mom', ('二胎宝妈', '宝妈', '全职妈妈', '带娃', '接娃')),
 )
@@ -115,6 +121,64 @@ FOLD_CUES = re.compile(r'折入|对折|收袖|收回.{0,6}袖|折起|折短|折�
 PASSIVE_LAYOUT_CUES = re.compile(r'粘毛滚筒|滚筒|三叠布局|分开摆好|完成布局|摆着.{0,8}叠好|移位摆正|推至前方|保持单独成叠|整理结果|扫码设备|抽出.{0,8}吊牌')
 IRON_END_CUES = re.compile(r'结束.{0,6}熨烫|放回支架|归置喷头')
 PULL_CUES = re.compile(r'拖动|拖拉|平铺|展开|展示|提起|拉开|铺展')
+
+# Garment-part cues for desktop folding/packing deduplication:
+# Never emit 2 folding clips of the exact same garment (e.g. two shots of the same pink coat or blue jacket);
+# only allow 2 folding clips within one outfit when distinct garments are folded (e.g. 上装 + 下装/裤裙, or 2 separate files).
+TOP_FOLD_ANATOMY = re.compile(r'衣袖|双袖|长袖|袖子|衣身|领口|前襟|门襟|拉链|衣领|衣摆')
+_TOP_WORDS = r'上衣|外套|马甲|针织衫|毛衣|衬衫|衬衣|卫衣|西装|大衣|羽绒服|棉服|棉衣|开衫|夹克|风衣|打底衫|T恤|背心|上装'
+TOP_FOLD_ACTIVE = re.compile(
+    rf'(?:折|叠|抚平|铺平|整理|提起|合拢|对齐|压平|拿起|展开|收拢|拉整|掀开|翻开)[^，。；]{{0,14}}(?:{_TOP_WORDS})|'
+    rf'(?:{_TOP_WORDS})[^，。；]{{0,12}}(?:对折|折叠|折向|折合|折成|叠成|叠好|压平|抚平|收拢|铺平|收折)'
+)
+BOTTOM_FOLD_ANATOMY = re.compile(r'裤脚|裤腿|裤腰|裆部|腰头|裙摆|裙腰')
+_BOTTOM_WORDS = r'长裤|阔腿裤|西装裤|西裤|牛仔裤|休闲裤|直筒裤|运动裤|针织裤|毛呢裤|工装裤|抽绳裤|裤子|半身裙|半裙|短裙|长裙|百褶裙|连衣裙|裙子|下装'
+BOTTOM_FOLD_ACTIVE = re.compile(
+    rf'(?:折|叠|抚平|铺平|铺回|整理|提起|拎起|拖到|对齐|压平|拿起|展开|收拢|翻折)[^，。；]{{0,14}}(?:{_BOTTOM_WORDS})|'
+    rf'(?:{_BOTTOM_WORDS})[^，。；]{{0,12}}(?:对折|折叠|折向|折合|折成|叠成|叠好|压平|抚平|收拢|铺平|收折)'
+)
+
+
+def _fold_garment_part(window):
+    """Classify which garment part a folding window actively folds: 'top', 'bottom', or '' (unknown/mixed)."""
+    vis = str((window or {}).get('visual') or '').strip()
+    tags_txt = ' '.join((window or {}).get('tags') or [])
+    txt = vis or tags_txt
+    if not txt:
+        return ''
+    # Strip passive background location references (e.g. '移到台面上方的米白裤旁', '摆在叠好的上装旁', '放到右侧灰棕裤叠上').
+    cleaned = re.sub(r'(?:移到|放到|摆在|放在|推向|桌后摆有|台面上方铺着)[^，。；]+', '', txt)
+    has_bot = bool(BOTTOM_FOLD_ANATOMY.search(cleaned) or BOTTOM_FOLD_ACTIVE.search(cleaned))
+    has_top = bool(TOP_FOLD_ANATOMY.search(cleaned) or TOP_FOLD_ACTIVE.search(cleaned))
+    if has_bot and not has_top:
+        return 'bottom'
+    if has_top and not has_bot:
+        return 'top'
+    return ''
+
+
+def _outfit_fold_parts(s3_entries):
+    """Return ordered list of distinct folding slots allowed for one outfit's stage-3 pool:
+    - ['file', 'file'] when >=2 distinct source files exist (strictly 1 file per slot)
+    - ['top', 'bottom'] or ['bottom', 'top'] (chronological) when a single file actively folds BOTH top & bottom
+    - ['any'] when only a single garment (or unknown) is folded -> strictly 1 folding clip!
+    - [] when no usable stage-3 windows exist.
+    """
+    if not s3_entries:
+        return []
+    distinct_files = {r['hash'] for _, r, _ in s3_entries if r.get('hash')}
+    if len(distinct_files) >= 2:
+        return ['file', 'file']
+    part_earliest = {}
+    for _, _, w in s3_entries:
+        part = _fold_garment_part(w)
+        if part in ('top', 'bottom'):
+            st = float(w.get('start', 0.0))
+            if part not in part_earliest or st < part_earliest[part]:
+                part_earliest[part] = st
+    if 'top' in part_earliest and 'bottom' in part_earliest:
+        return sorted(('top', 'bottom'), key=lambda p: part_earliest[p])
+    return ['any']
 
 
 def _parse_stage(folder_name):
@@ -168,6 +232,10 @@ def _canonical_target_parts(body):
         stage_num = next((i for i in range(1, 6) if STAGES[i] == str(raw_stage or '').strip()), 0)
     if stage_num not in STAGE_FOLDERS:
         raise ValueError('拍摄阶段仅支持：' + ' / '.join(STAGES[1:]))
+    if stage_num in BATCH_SHARED_STAGES:
+        outfit_raw = ''
+    elif not outfit_raw:
+        raise ValueError('衣服展示、衣服熨烫、衣服打包必须归属到具体套装（第一套至第五套）')
     stage_folder = STAGE_FOLDERS[stage_num]
     return [store_val, '02_顾客素材', style, career, batch, *([outfit_raw] if outfit_raw else []), stage_folder]
 
@@ -187,6 +255,10 @@ def _validate_strict_dir_parts(dir_parts):
             raise ValueError('所属套装仅支持第一套至第五套或批次共用')
         if dir_parts[-1] not in STAGE_FOLDERS.values():
             raise ValueError('拍摄阶段仅支持固定的五个阶段')
+        if len(dir_parts) == 7 and dir_parts[-1] in BATCH_SHARED_FOLDER_SET:
+            raise ValueError('04_顾客付款 与 05_顾客离店 为该批次所有套装共用素材，请直接归入批次共用目录')
+        if len(dir_parts) == 6 and dir_parts[-1] not in BATCH_SHARED_FOLDER_SET:
+            raise ValueError('01_衣服展示、02_衣服熨烫、03_衣服打包 必须归属到具体套装（第一套至第五套）')
         return
     raise ValueError('目录层级不符合规范')
 
@@ -420,7 +492,8 @@ def _career_clusters_of(text):
 def _career_match_tier(career, copy_text):
     """Return strict career match tier:
     3 = exact career folder name appears in copy (e.g. '空间规划师')
-    2 = shared explicit role stem appears in both career and copy (e.g. '老师')
+    2 = shared explicit role stem appears in both career and copy (e.g. '老师'),
+        or generic office-worker phrasing ('上班'/'下班'/'通勤'/'白领'/'职场') matching '上班族'
     1 = semantically related career cluster (e.g. design cluster: 空间规划师 <-> 空间灯光师)
     0 = generic store fallback
     """
@@ -431,6 +504,8 @@ def _career_match_tier(career, copy_text):
     for stem in CAREER_ROLE_STEMS:
         if stem in career and stem in copy_text:
             return 2
+    if career == '上班族' and any(w in copy_text for w in ('上班', '下班', '通勤', '白领', '职场', '打工人', '办公室', '写字楼')):
+        return 2
     c_clusters = _career_clusters_of(career)
     t_clusters = _career_clusters_of(copy_text)
     if c_clusters and (c_clusters & t_clusters):
@@ -716,7 +791,7 @@ def _reconcile_slot_durations(slots, target_total_ms, parts, seg_starts, seg_dur
     if not slots:
         return slots
     if target_total_ms > 0:
-        for soft_cap in (5200, 6800, 999999):
+        for soft_cap in (4600, 5200, 6400, 999999):
             diff = target_total_ms - sum(s['duration_ms'] for s in slots)
             if diff == 0:
                 break
@@ -771,13 +846,12 @@ def _reconcile_slot_durations(slots, target_total_ms, parts, seg_starts, seg_dur
 
 
 def _build_five_stage_slots(total_ms, parts, seg_durs, outfits, caps, rhythm):
-    """Build strict irreversible 5-stage store service timeline:
-    Stage 1: 开场空镜 / 泛素材 (1~2 clips)
-    Stage 2: 依次各套「展示 + 熨烫」(strictly 第一套 -> 第二套 -> 第三套, ZERO folding/packing mixed in!)
-    Stage 3: 桌面叠衣整理 (2~3 pure folding clips placed AFTER all outfits' show+iron finish; ZERO bags!)
-    Stage 4: 统一「打包装袋 -> 顾客付款」(1~2 clips placed strictly AFTER all folding!)
-    Stage 5: 顾客提袋离店 (1 clip placed strictly at the very end!)
-    Durations flex elastically within each source clip's true capacity so no filler clips are ever inserted.
+    """Build strict irreversible 5-stage store service timeline (~4.0s per shot with gentle flex):
+    Stage 1: 开场泛素材 (优先店内日常/顾客逛店有人出镜；若素材总时长不足文案时长，自动在最前面追加泛素材补齐)
+    Stage 2: 依次各套「展示 + 熨烫」(最多 3 套，每镜约 4s 左右，严禁混入叠衣/打包)
+    Stage 3: 桌面叠衣整理 (1~2 段叠衣精华，每段约 4s 左右；仅无叠衣时用装袋兜底)
+    Stage 4: 顾客付款 (1 段，约 3.5~4s)
+    Stage 5: 顾客提袋离店 (1 段，约 3.5~4s，严格位于末尾)
     """
     seg_starts = []
     c = 0
@@ -785,7 +859,11 @@ def _build_five_stage_slots(total_ms, parts, seg_durs, outfits, caps, rhythm):
         seg_starts.append(c)
         c += d
 
+    TARGET_MS = 4000
+    SOFT_MAX_MS = 4800
+
     broll_single, broll_total, broll_cnt = caps['broll']
+    broll_fcaps = caps.get('broll_files') or ([broll_single] if broll_single >= 1200 else [])
     fold_single, fold_total_cap, fold_spans = caps['fold']
     bag_single, bag_total_cap, bag_spans = caps['bag']
     pay_single, pay_total_cap, pay_spans = caps['pay']
@@ -796,18 +874,10 @@ def _build_five_stage_slots(total_ms, parts, seg_durs, outfits, caps, rhythm):
     has_pay = pay_single >= 1200
     has_leave = leave_single >= 1200
 
-    if total_ms <= 0:
-        total_ms = (
-            (6800 if has_broll else 0)
-            + len(outfits) * 8000
-            + (9600 if (has_fold or has_bag) else 0)
-            + (3400 if has_pay else 0)
-            + (3000 if has_leave else 0)
-        )
+    outfit_caps = caps['outfits']
+    outfit_labels = caps.get('outfit_labels') or {}
 
-    raw_slots = []
-
-    def push_slot(dur_ms, cap_ms, beat_id, outfit, role, label, min_ms=2200, **extra):
+    def make_slot(dur_ms, cap_ms, beat_id, outfit, role, label, min_ms=2200, **extra):
         eff_cap = max(1000, cap_ms)
         eff_min = min(min_ms, eff_cap)
         clamped = max(eff_min, min(eff_cap, round(dur_ms)))
@@ -821,241 +891,262 @@ def _build_five_stage_slots(total_ms, parts, seg_durs, outfits, caps, rhythm):
             min_ms=eff_min,
         )
         item.update(extra)
-        raw_slots.append(item)
+        return item
 
-    # --- PHASE 1: Store B-roll opening (1-2 clips) ---
-    open_ms = 0
-    if has_broll:
-        if total_ms < 24000 or broll_cnt < 2 or broll_total < 4800:
-            d0 = min(broll_single, max(2400, min(4000, round(total_ms * 0.16))))
-            push_slot(d0, min(5000, broll_single), 'open', '', 0, '泛素材 · 开场', min_ms=2000)
-            open_ms = raw_slots[-1]['duration_ms']
+    # Determine initial per-outfit ironing counts (1~2 distinct files, ~4s each).
+    iron_counts = []
+    for okey in outfits:
+        oc = outfit_caps.get(okey, {})
+        i_single, i_total, i_spans = oc.get(2, (0, 0, 0))
+        i_fcaps = oc.get('2_files') or ([i_single] if i_single >= 1000 else [])
+        if i_single < 1000:
+            iron_counts.append(0)
+        elif len(i_fcaps) >= 2 and (total_ms <= 0 or total_ms >= 26000):
+            iron_counts.append(2)
         else:
-            want_open = 5600 if total_ms < 36000 else (7000 if total_ms <= 62000 else 8200)
-            for oi, piece in enumerate(_split_budget(want_open, 2)):
-                push_slot(
-                    piece,
-                    min(4800, broll_single),
-                    'open',
-                    '',
-                    0,
-                    '泛素材 · 开场' if oi == 0 else '泛素材 · 店内氛围',
-                    min_ms=2200,
-                )
-            open_ms = sum(s['duration_ms'] for s in raw_slots)
+            iron_counts.append(1)
 
-    # --- PHASE 4 (Customer Payment: own clip or 2-3s same-store checkout fallback) & PHASE 5 (Customer Leaving) ---
-    leave_plan_ms = min(leave_single, 2400 if total_ms < 24000 else 3000) if has_leave else 0
-    pay_is_fallback = bool(caps.get('pay_is_fallback'))
+    # Plan A (no-ironing batches with per-outfit desktop folding/organizing, e.g. 12.16小宇):
+    # Group each outfit's own stage-3 organizing/folding clips directly after that outfit's stage-1 display,
+    # mirroring the per-outfit rhythm of ironing batches (开场泛素材2镜 → 第一套[展示+整理叠衣] → 第二套[...] → 第三套[...] → 付款 → 离店).
+    any_iron = any(c > 0 for c in iron_counts)
+    any_outfit_fold = any(outfit_caps.get(ok, {}).get(3, (0, 0, 0))[0] >= 1000 for ok in outfits)
+    grouped_outfit_fold = (not any_iron) and any_outfit_fold
 
-    closing_specs = []
-    if has_pay:
-        if pay_is_fallback:
-            # Same-store generic checkout fallback: strictly crisp 2.0-3.0s cash/QR/scanner insert!
-            want_pay = min(pay_single, 2100 if total_ms < 24000 else 2500)
-            cap_pay = min(3000, pay_single)
-            min_pay = min(1850, pay_single)
-            closing_specs.append((want_pay, cap_pay, 'close:pay', 4, '顾客付款', dict(min_override=min_pay)))
+    outfit_fold_counts = []
+    outfit_fold_parts_list = []
+    for okey in outfits:
+        if not grouped_outfit_fold:
+            outfit_fold_counts.append(0)
+            outfit_fold_parts_list.append([])
+            continue
+        oc = outfit_caps.get(okey, {})
+        f_single, f_total, f_spans = oc.get(3, (0, 0, 0))
+        f_parts = list(oc.get('3_parts') or (['any'] if f_single >= 1000 else []))
+        outfit_fold_parts_list.append(f_parts)
+        if f_single < 1000 or not f_parts:
+            outfit_fold_counts.append(0)
+        elif len(f_parts) >= 2 and f_spans >= 2 and f_total >= 8000 and (total_ms <= 0 or total_ms >= 34000):
+            outfit_fold_counts.append(2)
         else:
-            want_pay = min(pay_single, 2400 if total_ms < 24000 else 3000)
-            cap_pay = min(3800, pay_single)
-            min_pay = min(2000, pay_single)
-            closing_specs.append((want_pay, cap_pay, 'close:pay', 4, '顾客付款', dict(min_override=min_pay)))
+            outfit_fold_counts.append(1)
 
-    pay_ms = sum(x[0] for x in closing_specs)
-    mid_ms = max(len(outfits) * 3000, total_ms - open_ms - pay_ms - leave_plan_ms)
-
-    # Split mid_ms between Phase 2 (all outfits' Show + Iron) and Phase 3 (衣服打包 = 精炼 1~2 段叠衣关键动作, 共约 3.5~6.5 秒; 仅无叠衣时用装袋兜底!).
+    fold_parts = list(caps.get('fold_parts') or (['any'] if has_fold else []))
     n_fold = 0
-    fold_budget_ms = 0
     use_bag_fallback = False
-    if has_fold:
-        if total_ms < 28000 or fold_spans < 2 or fold_total_cap < 5600:
+    if grouped_outfit_fold:
+        n_fold = 0
+    elif has_fold:
+        if (total_ms > 0 and total_ms < 26000) or len(fold_parts) < 2 or fold_spans < 2 or fold_total_cap < 5600:
             n_fold = 1
-            fold_budget_ms = min(fold_total_cap, 3800)
         else:
             n_fold = 2
-            fold_budget_ms = min(fold_total_cap, 5600 if total_ms < 42000 else 6200)
     elif has_bag:
-        # Fallback ONLY when the batch genuinely has ZERO clothes-folding clips!
         use_bag_fallback = True
-        n_fold = 1 if (total_ms < 36000 or bag_spans < 2 or bag_total_cap < 5600) else 2
-        fold_budget_ms = min(bag_total_cap, 3600 if n_fold == 1 else 5800)
+        n_fold = 1 if ((total_ms > 0 and total_ms < 32000) or bag_spans < 2 or bag_total_cap < 5600) else 2
 
-    phase2_budget_ms = max(len(outfits) * 2400, mid_ms - fold_budget_ms)
-
-    # --- PHASE 2: Strictly natural outfit order (第一套 -> 第二套 -> 第三套), ONLY Show (1) + Iron (2) ---
-    # Start balanced across outfits, then shift any excess above an outfit's 1-file-per-shot ceiling
-    # to sibling outfits with more distinct source files so no outfit is forced to slice the same file twice.
-    outfit_caps = caps['outfits']
-    outfit_natural_caps = []
-    for name in outfits:
-        oc = outfit_caps.get(name, {})
-        s_single, _, _ = oc.get(1, (0, 0, 0))
-        i_single, _, _ = oc.get(2, (0, 0, 0))
-        s_fcaps = oc.get('1_files') or ([s_single] if s_single >= 1000 else [])
-        i_fcaps = oc.get('2_files') or ([i_single] if i_single >= 1000 else [])
-        s_cap = sum(min(4800, c) for c in s_fcaps[:min(2, len(s_fcaps))]) if s_fcaps else 0
-        if len(i_fcaps) == 1:
-            i_cap = min(6800, i_fcaps[0])
-        else:
-            i_cap = sum(min(5800, c) for c in i_fcaps[:min(3, len(i_fcaps))])
-        outfit_natural_caps.append(max(2400, s_cap + i_cap))
-
-    outfit_budgets = _split_budget(phase2_budget_ms, len(outfits))
-    if len(outfits) > 1:
-        surplus = 0
-        for oi in range(len(outfits)):
-            if outfit_budgets[oi] > outfit_natural_caps[oi]:
-                surplus += outfit_budgets[oi] - outfit_natural_caps[oi]
-                outfit_budgets[oi] = outfit_natural_caps[oi]
-        if surplus > 0:
-            rooms = [max(0, outfit_natural_caps[oi] - outfit_budgets[oi]) for oi in range(len(outfits))]
-            total_room = sum(rooms)
-            rem = surplus
-            if total_room > 0:
-                given = 0
-                for oi, room in enumerate(rooms):
-                    if room <= 0:
-                        continue
-                    add = min(room, round(surplus * room / total_room))
-                    outfit_budgets[oi] += add
-                    given += add
-                rem = surplus - given
-                if rem > 0:
-                    for oi in range(len(outfits)):
-                        room_left = max(0, outfit_natural_caps[oi] - outfit_budgets[oi])
-                        if room_left > 0:
-                            take = min(room_left, rem)
-                            outfit_budgets[oi] += take
-                            rem -= take
-            if rem > 0:
-                for oi, extra_ms in enumerate(_split_budget(rem, len(outfits))):
-                    outfit_budgets[oi] += extra_ms
-
-    for oi, (name, ob_ms) in enumerate(zip(outfits, outfit_budgets)):
-        oc = outfit_caps.get(name, {})
-        show_single, show_total, show_spans = oc.get(1, (0, 0, 0))
-        iron_single, iron_total, iron_spans = oc.get(2, (0, 0, 0))
-        show_fcaps = oc.get('1_files') or ([show_single] if show_single >= 1000 else [])
-        iron_fcaps = oc.get('2_files') or ([iron_single] if iron_single >= 1000 else [])
-        show_files = len(show_fcaps)
-        iron_files = len(iron_fcaps)
-        has_show = show_single >= 1000
-        has_iron = iron_single >= 1000
-
-        if has_show and has_iron:
-            want_show = min(show_single, max(3000, min(4600, round(ob_ms * 0.45))))
-            want_iron = max(2400, ob_ms - want_show)
-        elif has_show:
-            want_show = min(max(show_single, show_total), ob_ms)
-            want_iron = 0
-        else:
-            want_show = 0
-            want_iron = min(max(iron_single, iron_total), ob_ms)
-
-        if want_show > 0:
-            n_show = 2 if (want_show > 5600 and show_total >= 8000 and show_files >= 2 and show_spans >= 2) else 1
-            show_slot_caps = (
-                [min(show_single, show_fcaps[si]) for si in range(n_show)]
-                if len(show_fcaps) >= n_show
-                else [show_single] * n_show
-            )
-            for si, d_ms in enumerate(_split_budget(want_show, n_show)):
-                sc_ms = show_slot_caps[si]
-                push_slot(
-                    d_ms,
+    def build_core(cur_iron_counts, cur_outfit_fold_counts, cur_n_fold):
+        slots = []
+        # --- PHASE 2: Outfits Show (1) + Iron (2) [or Per-Outfit Organizing/Folding (3) when no ironing], ~4s per shot ---
+        for oi, okey in enumerate(outfits):
+            disp = outfit_labels.get(okey, okey if isinstance(okey, str) else okey[1])
+            oc = outfit_caps.get(okey, {})
+            show_single, _, _ = oc.get(1, (0, 0, 0))
+            iron_single, _, _ = oc.get(2, (0, 0, 0))
+            ofold_single, ofold_total, _ = oc.get(3, (0, 0, 0))
+            show_fcaps = oc.get('1_files') or ([show_single] if show_single >= 1000 else [])
+            iron_fcaps = oc.get('2_files') or ([iron_single] if iron_single >= 1000 else [])
+            if show_single >= 1000:
+                sc_ms = min(SOFT_MAX_MS, show_fcaps[0] if show_fcaps else show_single)
+                slots.append(make_slot(
+                    min(TARGET_MS, sc_ms),
                     sc_ms,
                     f'outfit:{oi}:1',
-                    name,
+                    disp,
                     1,
-                    f'{name} · 衣服展示' if si == 0 else f'{name} · 细节展示',
-                    min_ms=min(2200, sc_ms),
-                )
+                    f'{disp} · 衣服展示',
+                    min_ms=min(2400, sc_ms),
+                    outfit_key=okey,
+                ))
+            ni = cur_iron_counts[oi]
+            if ni > 0 and iron_single >= 1000:
+                for ii in range(ni):
+                    fcap = iron_fcaps[ii] if ii < len(iron_fcaps) else iron_single
+                    ic_ms = min(SOFT_MAX_MS, fcap)
+                    slots.append(make_slot(
+                        min(TARGET_MS, ic_ms),
+                        ic_ms,
+                        f'outfit:{oi}:2',
+                        disp,
+                        2,
+                        f'{disp} · 衣服熨烫',
+                        min_ms=min(2400, ic_ms),
+                        outfit_key=okey,
+                    ))
+            nf = cur_outfit_fold_counts[oi]
+            if nf > 0 and ofold_single >= 1000:
+                per_of_cap = min(SOFT_MAX_MS, ofold_single, max(2600, ofold_total // nf))
+                f_parts = outfit_fold_parts_list[oi] if oi < len(outfit_fold_parts_list) else []
+                for fi in range(nf):
+                    fpart = f_parts[fi] if (nf >= 2 and fi < len(f_parts)) else ''
+                    if fpart == 'top':
+                        lbl = f'{disp} · 上装叠衣'
+                    elif fpart == 'bottom':
+                        lbl = f'{disp} · 下装叠衣'
+                    else:
+                        lbl = f'{disp} · 整理叠衣' if nf == 1 else f'{disp} · 整理叠衣 {fi + 1}'
+                    slots.append(make_slot(
+                        min(TARGET_MS, per_of_cap),
+                        per_of_cap,
+                        f'outfit:{oi}:3',
+                        disp,
+                        3,
+                        lbl,
+                        min_ms=min(2400, per_of_cap),
+                        outfit_key=okey,
+                        fold_index=fi,
+                        fold_total=nf,
+                        fold_part=fpart,
+                    ))
 
-        if want_iron > 0:
-            if want_iron <= 5600 or iron_total < 10500 or iron_spans < 2:
-                n_iron = 1
-            elif want_iron <= 10400 or iron_total < 14500 or iron_spans < 3:
-                n_iron = 2
-            else:
-                n_iron = 3
-            # Strictly enforce 1-file-per-shot whenever distinct ironing files can cover want_iron;
-            # only allow n_iron > iron_files as a last-resort fallback for ultra-long scripts with very few files.
-            if iron_files > 0 and n_iron > iron_files:
-                per_file_ceiling = 6800 if iron_files == 1 else 6200
-                one_per_file_max = sum(min(per_file_ceiling, c) for c in iron_fcaps)
-                if want_iron <= one_per_file_max + 800:
-                    n_iron = iron_files
+        # --- PHASE 3: 衣服打包 (1~2 段叠衣精华 ~4s/段; 仅不同文件或上装+下装才排2段，单件严禁重复；仅无叠衣时用装袋兜底) ---
+        if cur_n_fold > 0 and not use_bag_fallback:
+            per_slot_cap = min(SOFT_MAX_MS, fold_single, max(2600, fold_total_cap // cur_n_fold))
+            for fi in range(cur_n_fold):
+                fpart = fold_parts[fi] if (cur_n_fold >= 2 and fi < len(fold_parts)) else ''
+                if fpart == 'top':
+                    lbl = '衣服打包 · 上装叠衣'
+                elif fpart == 'bottom':
+                    lbl = '衣服打包 · 下装叠衣'
                 else:
-                    n_iron = min(3, iron_spans, max(iron_files, math.ceil(want_iron / 6200)))
-            base_iron_cap = 6800 if n_iron == 1 else (6200 if n_iron == 2 else 5800)
-            if len(iron_fcaps) >= n_iron:
-                iron_slot_caps = [min(base_iron_cap, iron_fcaps[ii]) for ii in range(n_iron)]
+                    lbl = '衣服打包 · 叠衣精华' if cur_n_fold == 1 else f'衣服打包 · 叠衣精华 {fi + 1}'
+                slots.append(make_slot(
+                    min(TARGET_MS, per_slot_cap),
+                    per_slot_cap,
+                    f'fold:{fi}',
+                    '',
+                    3,
+                    lbl,
+                    min_ms=min(2600, per_slot_cap),
+                    fold_index=fi,
+                    fold_total=cur_n_fold,
+                    fold_part=fpart,
+                ))
+        elif cur_n_fold > 0 and use_bag_fallback:
+            per_slot_cap = min(SOFT_MAX_MS, bag_single, max(2400, bag_total_cap // cur_n_fold))
+            for fi in range(cur_n_fold):
+                slots.append(make_slot(
+                    min(TARGET_MS, per_slot_cap),
+                    per_slot_cap,
+                    f'pack_fb:{fi}',
+                    '',
+                    'bag',
+                    '衣服打包（装袋兜底）',
+                    min_ms=min(2400, per_slot_cap),
+                    pack_index=fi,
+                    pack_total=cur_n_fold,
+                ))
+
+        # --- PHASE 4: 顾客付款 ---
+        if has_pay:
+            pay_is_fallback = bool(caps.get('pay_is_fallback'))
+            if pay_is_fallback:
+                cap_pay = min(3400, pay_single)
+                want_pay = min(cap_pay, 2600 if total_ms <= 0 or total_ms >= 24000 else 2200)
+                min_pay = min(1850, cap_pay)
             else:
-                iron_slot_caps = [min(base_iron_cap, iron_single)] * n_iron
-            for ii, d_ms in enumerate(_split_budget(want_iron, n_iron)):
-                ic_ms = iron_slot_caps[ii]
-                push_slot(
-                    d_ms,
-                    ic_ms,
-                    f'outfit:{oi}:2',
-                    name,
-                    2,
-                    f'{name} · 衣服熨烫',
-                    min_ms=min(2400, ic_ms),
-                )
+                cap_pay = min(SOFT_MAX_MS, pay_single)
+                want_pay = min(cap_pay, 3800 if total_ms <= 0 or total_ms >= 24000 else 2800)
+                min_pay = min(2200, cap_pay)
+            slots.append(make_slot(want_pay, cap_pay, 'close:pay', '', 4, '顾客付款', min_ms=min_pay))
 
-    # --- PHASE 3: 衣服打包 (精炼 1~2 段叠衣关键动作，共 3.5~6.5s; 仅无叠衣时用装袋兜底!) ---
-    if n_fold > 0 and fold_budget_ms > 0 and not use_bag_fallback:
-        hard_fold_cap = 4500 if n_fold == 1 else 3350
-        per_slot_cap = min(hard_fold_cap, fold_single, max(2400, fold_total_cap // n_fold))
-        for fi, d_ms in enumerate(_split_budget(fold_budget_ms, n_fold)):
-            lbl = '衣服打包 · 叠衣精华' if n_fold == 1 else f'衣服打包 · 叠衣精华 {fi + 1}'
-            push_slot(
-                d_ms,
-                per_slot_cap,
-                f'fold:{fi}',
+        # --- PHASE 5: 顾客离店 (strictly FINAL shot) ---
+        if has_leave:
+            cap_leave = min(SOFT_MAX_MS, leave_single)
+            want_leave = min(cap_leave, 3800 if total_ms <= 0 or total_ms >= 24000 else 2800)
+            slots.append(make_slot(want_leave, cap_leave, 'close:leave', '', 5, '顾客离店', min_ms=min(2200, cap_leave)))
+
+        return slots
+
+    core_slots = build_core(iron_counts, outfit_fold_counts, n_fold)
+    # If script duration is shorter than core + natural opening B-roll (2 shots for normal >=32s videos, 1 for short),
+    # trim secondary ironing/folding shots first so remaining shots stay comfortably around ~3.5s-4.0s.
+    if total_ms > 0:
+        want_open_cnt = 2 if (has_broll and len(broll_fcaps) >= 2 and total_ms >= 32000) else (1 if has_broll else 0)
+        min_open_reserve = sum(min(3400, f) for f in broll_fcaps[:want_open_cnt]) if want_open_cnt else 0
+        while sum(s['duration_ms'] for s in core_slots) + min_open_reserve > total_ms + 1200:
+            reduced = False
+            for oi in range(len(iron_counts) - 1, -1, -1):
+                if iron_counts[oi] > 1:
+                    iron_counts[oi] -= 1
+                    reduced = True
+                    break
+            if not reduced:
+                for oi in range(len(outfit_fold_counts) - 1, -1, -1):
+                    if outfit_fold_counts[oi] > 1:
+                        outfit_fold_counts[oi] -= 1
+                        reduced = True
+                        break
+            if not reduced and n_fold > 1:
+                n_fold -= 1
+                reduced = True
+            if not reduced:
+                break
+            core_slots = build_core(iron_counts, outfit_fold_counts, n_fold)
+
+    core_ms = sum(s['duration_ms'] for s in core_slots)
+    if total_ms <= 0:
+        default_open = (min(TARGET_MS, broll_fcaps[0]) + (min(TARGET_MS, broll_fcaps[1]) if len(broll_fcaps) >= 2 else 0)) if has_broll else 0
+        total_ms = core_ms + default_open
+
+    # --- PHASE 1: 开场泛素材（常规固定 2 段；仅当正片 + 2 段泛素材仍短于真实口播时长时，才按最小数量在开头追加泛素材兜底！） ---
+    open_slots = []
+    if has_broll:
+        need_open_ms = max(0, total_ms - core_ms)
+        core_cap_ms = sum(s['cap_ms'] for s in core_slots)
+        core_min_ms = sum(s['min_ms'] for s in core_slots)
+        max_broll_slots = max(1, len(broll_fcaps))
+        two_open_cap = sum(min(SOFT_MAX_MS, f) for f in broll_fcaps[:2]) if len(broll_fcaps) >= 2 else 0
+        if len(broll_fcaps) < 2 or total_ms < 28000 or (total_ms - core_min_ms) < 5200:
+            n_open = 1
+        elif total_ms <= core_cap_ms + two_open_cap:
+            n_open = 2
+        else:
+            extra_open_ms = max(0, total_ms - core_cap_ms)
+            n_open = min(max_broll_slots, max(3, (extra_open_ms + 4599) // 4600))
+        open_budget = max(min(2400, broll_single) * n_open, min(need_open_ms, n_open * TARGET_MS))
+        open_pieces = _split_budget(open_budget, n_open)
+        for oi, piece in enumerate(open_pieces):
+            fcap = broll_fcaps[oi] if oi < len(broll_fcaps) else broll_single
+            ocap = min(SOFT_MAX_MS, fcap)
+            lbl = '泛素材 · 开场' if oi == 0 else (f'泛素材 · 店内氛围' if n_open == 2 else f'泛素材 · 店内氛围 {oi + 1}')
+            open_slots.append(make_slot(
+                min(piece, ocap),
+                ocap,
+                'open',
                 '',
-                3,
+                0,
                 lbl,
-                min_ms=min(2500 if n_fold == 2 else 3200, per_slot_cap),
-                fold_index=fi,
-                fold_total=n_fold,
-            )
-    elif n_fold > 0 and fold_budget_ms > 0 and use_bag_fallback:
-        hard_bag_cap = 4400 if n_fold == 1 else 3250
-        per_slot_cap = min(hard_bag_cap, bag_single, max(2200, bag_total_cap // n_fold))
-        for fi, d_ms in enumerate(_split_budget(fold_budget_ms, n_fold)):
-            push_slot(
-                d_ms,
-                per_slot_cap,
-                f'pack_fb:{fi}',
-                '',
-                'bag',
-                '衣服打包（装袋兜底）',
-                min_ms=min(2200, per_slot_cap),
-                pack_index=fi,
-                pack_total=n_fold,
-            )
+                min_ms=min(2200, ocap),
+            ))
 
-    # --- PHASE 4: Customer Payment (own 04_顾客付款 or 2~3s same-store checkout fallback) ---
-    for dur_ms, cap_ms, bid, role_id, lbl, extra in closing_specs:
-        ex = dict(extra)
-        min_ov = ex.pop('min_override', min(2000, cap_ms))
-        push_slot(dur_ms, cap_ms, bid, '', role_id, lbl, min_ms=min_ov, **ex)
+    raw_slots = open_slots + core_slots
 
-    # --- PHASE 5: Customer Leaving (strictly FINAL shot) ---
-    if has_leave and leave_plan_ms > 0:
-        push_slot(
-            leave_plan_ms,
-            min(4500, leave_single),
-            'close:leave',
-            '',
-            5,
-            '顾客离店',
-            min_ms=min(2000, leave_single),
-        )
+    # If the store still has fewer total B-roll files than needed for a very long script,
+    # allow slots' hard cap to relax gently up to their true single-file capacity so total_ms is still met cleanly.
+    if total_ms > 0 and sum(s['cap_ms'] for s in raw_slots) < total_ms:
+        for s in raw_slots:
+            if s['role'] == 0:
+                s['cap_ms'] = max(s['cap_ms'], min(7000, broll_single))
+            elif s['role'] in (1, 2):
+                oc = outfit_caps.get(s.get('outfit_key', s['outfit']), {})
+                fc = oc.get(f"{s['role']}_files") or []
+                single = fc[0] if fc else oc.get(s['role'], (0, 0, 0))[0]
+                s['cap_ms'] = max(s['cap_ms'], min(6800, single))
+            elif s['role'] == 3:
+                oc = outfit_caps.get(s.get('outfit_key'), {}) if s.get('outfit_key') else {}
+                of_single = oc.get(3, (0, 0, 0))[0] if oc else fold_single
+                s['cap_ms'] = max(s['cap_ms'], min(6000, of_single or fold_single))
 
     return _reconcile_slot_durations(raw_slots, total_ms, parts, seg_starts, seg_durs)
 
@@ -1163,6 +1254,22 @@ def _clip_entry_from_fit(row, window, role, label, slot, fit, beat_sem, alternat
     )
 
 
+def _measure_cloned_voice_durations(parts, *, force=False):
+    """Measure exact natural speaking durations for `parts` using the active cloned Qwen3-TTS voice.
+    Skipped automatically during unit tests unless `force=True`, and gracefully returns None on failure.
+    """
+    if not parts:
+        return None
+    import sys
+    if not force and 'unittest' in sys.modules:
+        return None
+    try:
+        from app.video import video_narration as voice
+        return voice.measure_segments(parts, ROOT.parent / 'production')
+    except Exception:
+        return None
+
+
 def plan(opts):
     cat = catalog()
     all_ready = [r for r in cat['items'] if r['ready'] and r['store'] == opts.get('store')]
@@ -1173,12 +1280,14 @@ def plan(opts):
     wanted_orient = 'portrait' if aspect_ratio == '9:16' else 'landscape'
     orient_warning = []
 
-    # Build customer groups from ALL ready clips in the store so top-down table packing recordings
-    # (often gyroscope-tagged as landscape on phones) or landscape-filmed exact-career batches are never split or discarded.
+    # Group by (career, style) across batches unless user explicitly pinned a single batch,
+    # so we can accurately count ALL outfits for (store, style, career) and randomly pick 3 when > 3.
+    pin_batch = bool(opts.get('batch'))
     groups = defaultdict(list)
     for r in all_ready:
         if r['stage'] and all(not opts.get(k) or r[k] == opts[k] for k in ('career', 'batch', 'style', 'outfit')):
-            groups[(r['career'], r['style'], r['batch'])].append(r)
+            gkey = (r['career'], r['style'], r['batch']) if pin_batch else (r['career'], r['style'])
+            groups[gkey].append(r)
     if not groups:
         raise ValueError('所选范围没有已解析的顾客素材')
 
@@ -1186,58 +1295,58 @@ def plan(opts):
     broll_rows = oriented_broll if oriented_broll else [r for r in all_ready if r['stage'] == 0]
 
     copy_text = (opts.get('copy') or '').strip()
+    project_name = (opts.get('project_name') or '').strip()
+    match_text = '\n'.join(x for x in (copy_text, project_name) if x)
     benchmark_account = (opts.get('benchmark_account') or '').strip()
     speech_rate = max(2.5, min(6.5, float(opts.get('speech_rate') or 4.5)))
     overrides = opts.get('overrides') or {}
-    wanted_outfits = _desired_outfit_count(copy_text)
 
     def valid_outfits_of(group):
-        batch_has_stage3 = any(r['stage'] == 3 for r in group)
-        raw = sorted({r['outfit'] for r in group if r['outfit']}, key=_outfit_order)
+        group_has_stage3 = any(r['stage'] == 3 for r in group)
+        raw = sorted({(r['batch'], r['outfit']) for r in group if r['outfit']}, key=lambda x: (x[0], _outfit_order(x[1])))
         valid = []
         g_skip = []
-        for name in raw:
-            o_rows = [r for r in group if r['outfit'] == name]
+        for bname, oname in raw:
+            o_rows = [r for r in group if r['batch'] == bname and r['outfit'] == oname]
             roles = {r['stage'] for r in o_rows}
+            batch_has_stage3 = any(r['stage'] == 3 and r['batch'] == bname for r in group)
+            lbl = oname if len({x[0] for x in raw}) <= 1 else f'{bname}/{oname}'
             if 1 not in roles:
-                g_skip.append(name + ' 缺少01_衣服展示，已跳过整套')
+                g_skip.append(lbl + ' 缺少01_衣服展示，已跳过整套')
                 continue
-            if not (roles & {2, 3}) and not batch_has_stage3:
-                g_skip.append(name + ' 缺少02_衣服熨烫或03_衣服打包，已跳过整套')
+            if not (roles & {2, 3}) and not batch_has_stage3 and not group_has_stage3:
+                g_skip.append(lbl + ' 缺少02_衣服熨烫或03_衣服打包，已跳过整套')
                 continue
-            valid.append(name)
+            valid.append((bname, oname))
         return valid, g_skip
 
     def row_text_rank(r):
-        if not copy_text:
+        if not match_text:
             return 0.0
         score = 0.0
-        if r['career'] and r['career'] in copy_text:
+        if r['career'] and r['career'] in match_text:
             score += 16.0
-        if r['style'] and r['style'] in copy_text:
+        if r['style'] and r['style'] in match_text:
             score += 6.0
         for hint in _career_terms(r['career']):
-            if hint != r['career'] and hint in copy_text:
+            if hint != r['career'] and hint in match_text:
                 score += 2.5
         for lbl in r.get('labels', []):
-            if lbl and len(lbl) >= 2 and lbl not in STAGES and lbl in copy_text:
+            if lbl and len(lbl) >= 2 and lbl not in STAGES and lbl in match_text:
                 score += min(4.0, len(lbl) + 0.5)
         return score
 
     def group_relevance(group):
         career = group[0]['career']
-        career_tier = _career_match_tier(career, copy_text)
+        career_tier = _career_match_tier(career, match_text)
         valid_outs, _ = valid_outfits_of(group)
         n_valid = len(valid_outs)
         has_fold_or_pack = 1 if any(r['stage'] in (3, 4) for r in group) else 0
         has_leave_clip = 1 if any(r['stage'] == 5 for r in group) else 0
         has_multi = 1 if n_valid >= 2 else 0
         orient_fit = 1 if sum(1 for r in group if r.get('orientation') == wanted_orient) >= (len(group) / 2) else 0
-        if wanted_outfits:
-            outfit_fit = 2 if n_valid == wanted_outfits else (1 if n_valid > wanted_outfits else 0)
-        else:
-            outfit_fit = 1 if n_valid >= 2 else 0
-        coverage = len({(r['outfit'], r['stage']) for r in group if r['outfit'] and r['stage'] <= 3})
+        outfit_fit = 2 if n_valid >= 3 else (1 if n_valid >= 2 else 0)
+        coverage = len({(r['batch'], r['outfit'], r['stage']) for r in group if r['outfit'] and r['stage'] <= 3})
         text_score = max((row_text_rank(r) for r in group), default=0.0)
         return (
             career_tier,
@@ -1254,40 +1363,84 @@ def plan(opts):
 
     ranked_groups = sorted(groups.values(), key=group_relevance, reverse=True)
     parts = split_text(copy_text) if copy_text else []
-    seg_durs, total_ms = _segment_durations(parts, speech_rate) if parts else ([], 0)
+    duration_source = 'speech_rate'
+    effective_rate = speech_rate
+    if parts:
+        measured = (
+            _measure_cloned_voice_durations(parts, force=bool(opts.get('_force_cloned_voice_timing')))
+            if opts.get('use_cloned_voice_timing', True)
+            else None
+        )
+        if measured:
+            seg_durs, total_ms = measured
+            duration_source = 'cloned_voice'
+            ch_cnt = chars(copy_text)
+            if ch_cnt > 0 and total_ms > 0:
+                effective_rate = round(max(2.5, min(6.5, ch_cnt / (total_ms / 1000.0))), 2)
+        else:
+            seg_durs, total_ms = _segment_durations(parts, speech_rate)
+    else:
+        seg_durs, total_ms = ([], 0)
 
     chosen = None
-    outfits = []
+    all_valid_outfits = []
     skipped = []
     for candidate_group in ranked_groups:
         valid_outfits, g_skipped = valid_outfits_of(candidate_group)
         if valid_outfits:
             chosen = list(candidate_group)
-            # Strictly preserve natural outfit order: 第一套 -> 第二套 -> 第三套!
-            outfits = list(valid_outfits)
+            all_valid_outfits = list(valid_outfits)
             skipped = list(orient_warning) + g_skipped
             break
     if not chosen:
         raise ValueError('没有符合条件的完整套装素材（每套至少需含衣服展示及熨烫/打包）。')
 
-    if copy_text and _career_match_tier(chosen[0]['career'], copy_text) < 3:
-        skipped.append(f"当前门店无与文案完全同名的职业目录，已锁定最相近单批次：{chosen[0]['career']} / {chosen[0]['batch']}")
+    if match_text and _career_match_tier(chosen[0]['career'], match_text) < 2:
+        skipped.append(f"当前门店无与文案完全同名的职业目录，已锁定最相近职业：{chosen[0]['career']} / {chosen[0]['style']}")
 
-    # Select outfit count strictly within THIS single customer batch (NEVER cross-borrow from unrelated careers!).
-    if not opts.get('outfit') and len(outfits) > 1:
-        if wanted_outfits and 1 <= wanted_outfits < len(outfits):
-            outfits = outfits[:wanted_outfits]
-        elif not wanted_outfits and 0 < total_ms < 22000:
-            outfits = outfits[:1]
-        elif not wanted_outfits and 22000 <= total_ms < 32000 and len(outfits) > 2:
-            outfits = outfits[:2]
+    # Target up to 3 outfits for (store, style, career):
+    # - <= 3 available outfits -> keep ALL available outfits
+    # - > 3 available outfits -> randomly pick 3 (unless preview/explicit outfit filter pins them)
+    outfits = list(all_valid_outfits)
+    if not opts.get('outfit') and len(outfits) > 3:
+        pinned_from_preview = []
+        if opts.get('preview'):
+            by_cid = {r['id']: r for r in chosen}
+            seen_pk = set()
+            for item in opts['preview']:
+                cid = item[0] if isinstance(item, (list, tuple)) and item else None
+                rr = by_cid.get(cid)
+                if rr and rr['stage'] in (1, 2) and rr['outfit']:
+                    pk = (rr['batch'], rr['outfit'])
+                    if pk in outfits and pk not in seen_pk:
+                        seen_pk.add(pk)
+                        pinned_from_preview.append(pk)
+        if pinned_from_preview:
+            outfits = sorted(pinned_from_preview[:3], key=lambda x: (x[0], _outfit_order(x[1])))
+        else:
+            rng = random.Random(opts['seed']) if opts.get('seed') is not None else random
+            outfits = sorted(rng.sample(outfits, 3), key=lambda x: (x[0], _outfit_order(x[1])))
 
-    # Retain ALL stage 3/4/5 files of the chosen customer batch even if `outfits` was trimmed
-    # (in many store batches, shared 03_衣服打包 / 04_顾客付款 / 05_顾客离店 sit inside the last outfit subfolder).
+    chosen_batches = sorted({b for b, _ in outfits})
+    single_batch_selected = len(chosen_batches) == 1
+    outfit_labels = {}
+    for oi, (bname, oname) in enumerate(outfits):
+        if single_batch_selected:
+            outfit_labels[(bname, oname)] = oname
+        else:
+            outfit_labels[(bname, oname)] = FIXED_OUTFITS[oi] if oi < len(FIXED_OUTFITS) else f'第{oi + 1}套'
+
+    outfits_set = set(outfits)
+    # Retain ALL stage 3/4/5 files of the selected outfits' batches (and group fallback if selected batches lack 3/4/5).
+    selected_batch_set = set(chosen_batches)
     active_chosen = [
         r for r in chosen
-        if r['stage'] in (3, 4, 5) or not r['outfit'] or r['outfit'] in outfits
+        if (r['stage'] in (1, 2) and (r['batch'], r['outfit']) in outfits_set)
+        or (r['stage'] in (3, 4, 5) and r['batch'] in selected_batch_set)
     ]
+    for st_need in (3, 4, 5):
+        if not any(r['stage'] == st_need for r in active_chosen):
+            active_chosen.extend(r for r in chosen if r['stage'] == st_need)
 
     stage4_rows = [r for r in active_chosen if r['stage'] == 4]
     all_stage4_bag = bool(stage4_rows) and all(
@@ -1348,26 +1501,31 @@ def plan(opts):
 
     broll_options = [(0, r, w) for r in broll_rows for _, w in _classify_windows(r)]
 
-    # Measure exact 1.0x source capacities per phase and per outfit so NO slot ever starves or overflows.
+    # Measure exact 1.0x source capacities per phase and per (batch, outfit) so NO slot ever starves or overflows.
     outfit_caps = {}
     avail_roles_by_outfit = {}
-    for name in outfits:
-        s1_entries = [x for x in pool_options if x[0] == 1 and x[1]['outfit'] == name]
-        s2_entries = [x for x in pool_options if x[0] == 2 and x[1]['outfit'] == name]
-        outfit_caps[name] = {
+    for okey in outfits:
+        bname, oname = okey
+        s1_entries = [x for x in pool_options if x[0] == 1 and x[1]['batch'] == bname and x[1]['outfit'] == oname]
+        s2_entries = [x for x in pool_options if x[0] == 2 and x[1]['batch'] == bname and x[1]['outfit'] == oname]
+        s3_entries = [x for x in pool_options if x[0] == 3 and x[1]['batch'] == bname and x[1]['outfit'] == oname]
+        outfit_caps[okey] = {
             1: _pool_capacity(s1_entries),
             2: _pool_capacity(s2_entries),
+            3: _pool_capacity(s3_entries),
             '1_files': _pool_file_caps(s1_entries),
             '2_files': _pool_file_caps(s2_entries),
+            '3_files': _pool_file_caps(s3_entries),
+            '3_parts': _outfit_fold_parts(s3_entries),
         }
         roles_here = set()
         if s1_entries:
             roles_here.add(1)
         if s2_entries:
             roles_here.add(2)
-        if any(x[0] == 3 for x in pool_options):
+        if s3_entries or any(x[0] == 3 for x in pool_options):
             roles_here.add(3)
-        avail_roles_by_outfit[name] = roles_here
+        avail_roles_by_outfit[okey] = roles_here
 
     fold_entries = [x for x in pool_options if x[0] == 3]
     bag_entries = [x for x in pool_options if x[0] == 'bag']
@@ -1437,8 +1595,11 @@ def plan(opts):
 
     caps = dict(
         broll=_pool_capacity(broll_options),
+        broll_files=_pool_file_caps(broll_options),
         outfits=outfit_caps,
+        outfit_labels=outfit_labels,
         fold=_pool_capacity(fold_entries),
+        fold_parts=_outfit_fold_parts(fold_entries),
         bag=_pool_capacity(bag_entries),
         pay=_pool_capacity(pay_entries),
         pay_is_fallback=pay_is_fallback,
@@ -1448,8 +1609,18 @@ def plan(opts):
     has_leave = bool(leave_entries)
 
     # Detect whether folding clips are per-outfit (multiple outfits have own stage 3) vs shared multi-outfit stage 3.
-    outfits_with_own_fold = {r['outfit'] for role, r, _ in fold_entries if r['outfit'] in outfits}
+    outfits_with_own_fold = {(r['batch'], r['outfit']) for role, r, _ in fold_entries if (r['batch'], r['outfit']) in outfits_set}
     per_outfit_folding = len(outfits_with_own_fold) >= 2
+    outfit_fold_spans = {}
+    for okey in outfits:
+        bname, oname = okey
+        s3_e = [x for x in fold_entries if x[1]['batch'] == bname and x[1]['outfit'] == oname]
+        if s3_e:
+            outfit_fold_spans[okey] = (
+                min(float(w.get('safe_start', w['start'])) for _, _, w in s3_e),
+                max(float(w.get('safe_end', w['end'])) for _, _, w in s3_e),
+            )
+    outfit_order_index = {okey: idx for idx, okey in enumerate(outfits)}
     fold_span_lo = min((float(w.get('safe_start', w['start'])) for _, _, w in fold_entries), default=0.0)
     fold_span_hi = max((float(w.get('safe_end', w['end'])) for _, _, w in fold_entries), default=0.0)
     bag_span_lo = min((0.5 * (float(w['start']) + float(w['end'])) for _, _, w in bag_entries), default=0.0)
@@ -1522,13 +1693,27 @@ def plan(opts):
                 prior += .70
             if '折叠压平' in tags:
                 prior += .20
-            # Chronological zone alignment for 2-shot folding highlights so Shot 1 and Shot 2 show two distinct garments.
+            # Chronological zone alignment for 2-shot folding highlights so Shot 1 and Shot 2 show distinct actions/garments.
             ft = int(slot.get('fold_total') or 1)
             fi = int(slot.get('fold_index') or 0)
-            if not per_outfit_folding and ft >= 2 and (fold_span_hi - fold_span_lo) >= 10.0 and fit:
-                span_total = fold_span_hi - fold_span_lo
-                z_lo = fold_span_lo + span_total * (fi / ft)
-                z_hi = fold_span_lo + span_total * ((fi + 1) / ft)
+            okey_fold = slot.get('outfit_key')
+            if okey_fold and okey_fold in outfit_fold_spans:
+                z_base_lo, z_base_hi = outfit_fold_spans[okey_fold]
+            elif not per_outfit_folding:
+                z_base_lo, z_base_hi = fold_span_lo, fold_span_hi
+            else:
+                z_base_lo, z_base_hi = 0.0, 0.0
+                # For shared tail folding when multiple outfits have own stage 3, gently keep outfit order (第一套 -> 第二套 -> 第三套).
+                r_okey = (row.get('batch'), row.get('outfit'))
+                if ft >= 2 and r_okey in outfit_order_index:
+                    o_idx = outfit_order_index[r_okey]
+                    target_o = min(len(outfits) - 1, round(fi * max(1, len(outfits) - 1) / max(1, ft - 1)))
+                    if o_idx == target_o:
+                        prior += .45
+            if ft >= 2 and (z_base_hi - z_base_lo) >= 10.0 and fit:
+                span_total = z_base_hi - z_base_lo
+                z_lo = z_base_lo + span_total * (fi / ft)
+                z_hi = z_base_lo + span_total * ((fi + 1) / ft)
                 z_mid = 0.5 * (z_lo + z_hi)
                 c_sec = 0.5 * (fit['source_start_ms'] + fit['source_end_ms']) / 1000.0
                 if (z_lo - 1.0) <= c_sec <= (z_hi + 1.0):
@@ -1562,7 +1747,7 @@ def plan(opts):
                 prior -= min(2.4, abs(c_sec - z_mid) / max(5.0, b_span / pt) * 1.25)
 
         continuity = 0.0
-        outfit_key = (slot.get('outfit') or '', role)
+        outfit_key = (slot.get('outfit_key') or slot.get('outfit') or '', role)
         reused_in_outfit_role = role in (1, 2) and row['hash'] in used_hashes_by_outfit_role[outfit_key]
         if reused_in_outfit_role:
             if prev_clip_id and row['id'] == prev_clip_id:
@@ -1575,8 +1760,14 @@ def plan(opts):
             continuity -= (2.0 if role == 0 else .15)
         if fit and row['hash'] in last_end_by_hash:
             prev_end = last_end_by_hash[row['hash']]
-            if role == 3 and (fold_span_hi - fold_span_lo) >= 14.0:
-                # Encourage >=8s separation between 2 folding highlight clips so we never slice 2 halves of the exact same skirt!
+            okey_fold = slot.get('outfit_key')
+            fold_span_here = (
+                (outfit_fold_spans[okey_fold][1] - outfit_fold_spans[okey_fold][0])
+                if (role == 3 and okey_fold and okey_fold in outfit_fold_spans)
+                else (fold_span_hi - fold_span_lo)
+            )
+            if role == 3 and fold_span_here >= 14.0:
+                # Encourage >=8s separation between 2 folding highlight clips so we never slice 2 halves of the exact same garment!
                 if fit['source_start_ms'] >= prev_end + 8000:
                     continuity += .95
                 elif fit['source_start_ms'] >= prev_end:
@@ -1619,17 +1810,46 @@ def plan(opts):
             return [[x for x in pool_options if x[0] == 5]]
         if role == 3:
             # Phase 3 Desktop Folding: NEVER fall back to bagging/payment!
-            if per_outfit_folding and outfit:
-                own = [x for x in pool_options if x[0] == 3 and x[1]['outfit'] == outfit]
+            okey = slot.get('outfit_key')
+            fpart = slot.get('fold_part') or ''
+            if isinstance(okey, tuple) and len(okey) == 2:
+                own = [x for x in pool_options if x[0] == 3 and x[1]['batch'] == okey[0] and x[1]['outfit'] == okey[1]]
                 if own:
-                    return [own, [x for x in pool_options if x[0] == 3]]
-            return [[x for x in pool_options if x[0] == 3]]
+                    if fpart in ('top', 'bottom'):
+                        part_hits = [x for x in own if _fold_garment_part(x[2]) == fpart]
+                        if part_hits:
+                            return [part_hits, own]
+                    if fpart == 'file':
+                        used_here = used_hashes_by_outfit_role[(okey, 3)]
+                        unused = [x for x in own if x[1]['hash'] not in used_here]
+                        if unused:
+                            return [unused, own]
+                    return [own]
+            all_fold = [x for x in pool_options if x[0] == 3]
+            if per_outfit_folding and outfit:
+                own = [x for x in all_fold if x[1]['outfit'] == outfit]
+                if own:
+                    return [own, all_fold]
+            if fpart in ('top', 'bottom'):
+                part_hits = [x for x in all_fold if _fold_garment_part(x[2]) == fpart]
+                if part_hits:
+                    return [part_hits, all_fold]
+            if fpart == 'file':
+                used_here = used_hashes_by_outfit_role[('', 3)]
+                unused = [x for x in all_fold if x[1]['hash'] not in used_here]
+                if unused:
+                    return [unused, all_fold]
+            return [all_fold]
         if outfit:
-            # Phase 2 Per-outfit Show (1) & Iron (2): strictly lock to that exact outfit!
+            # Phase 2 Per-outfit Show (1) & Iron (2): strictly lock to that exact (batch, outfit)!
             # Tier 0: unused source files only (enforce 1-file-per-shot).
             # Tier 1: already-used files only as a last-resort fallback if every distinct file is exhausted.
-            own = [x for x in pool_options if x[1]['outfit'] == outfit and x[0] == role]
-            used_here = used_hashes_by_outfit_role[(outfit, role)]
+            okey = slot.get('outfit_key')
+            if isinstance(okey, tuple) and len(okey) == 2:
+                own = [x for x in pool_options if x[1]['batch'] == okey[0] and x[1]['outfit'] == okey[1] and x[0] == role]
+            else:
+                own = [x for x in pool_options if x[1]['outfit'] == outfit and x[0] == role]
+            used_here = used_hashes_by_outfit_role[(okey or outfit, role)]
             unused = [x for x in own if x[1]['hash'] not in used_here]
             reused = [x for x in own if x[1]['hash'] in used_here]
             out_tiers = []
@@ -1676,7 +1896,7 @@ def plan(opts):
                 if not fit['in_safe_span']:
                     sc -= .30
                 tier_hits.append((sc, role, row, w, fit, bsem))
-            if not tier_hits and tier_idx == 0 and ((slot['role'] in (1, 2) and slot.get('outfit')) or slot['role'] == 0):
+            if not tier_hits and tier_idx == 0 and ((slot['role'] in (1, 2, 3) and slot.get('outfit')) or slot['role'] == 0):
                 # Before falling back to lower tiers, try a gentle ±2.0s expand on Tier 0 candidates.
                 for role, row, w in tier:
                     k = (row['id'], round(w['start'], 2))
@@ -1737,7 +1957,9 @@ def plan(opts):
             if row.get('category'):
                 used_broll_cats.add(row['category'])
         if slot['role'] in (1, 2) and slot.get('outfit'):
-            used_hashes_by_outfit_role[(slot['outfit'], slot['role'])].add(row['hash'])
+            used_hashes_by_outfit_role[(slot.get('outfit_key') or slot['outfit'], slot['role'])].add(row['hash'])
+        elif slot['role'] == 3:
+            used_hashes_by_outfit_role[(slot.get('outfit_key') or slot.get('outfit') or '', 3)].add(row['hash'])
 
         for sc, arole, arow, aw, afit, absem in scored_pool:
             if arow['id'] == row['id'] and abs(afit['source_start_ms'] - fit['source_start_ms']) < 600:
@@ -1831,9 +2053,9 @@ def plan(opts):
         skipped.append('当前批次无04_顾客付款素材，已跳过付款镜头')
     if not has_leave:
         skipped.append('当前批次无05_顾客离店素材，已跳过离店镜头')
-    for name in outfits:
-        if 2 not in avail_roles_by_outfit.get(name, set()):
-            skipped.append(name + ' 衣服熨烫')
+    for okey in outfits:
+        if 2 not in avail_roles_by_outfit.get(okey, set()):
+            skipped.append(outfit_labels[okey] + ' 衣服熨烫')
 
     actual_total_s = round(sum(c['duration_ms'] for c in clips) / 1000, 2)
     est_speech_s = round(total_ms / 1000, 2) if parts else actual_total_s
@@ -1841,12 +2063,16 @@ def plan(opts):
         store=chosen[0]['store'],
         career=chosen[0]['career'],
         style=chosen[0]['style'],
-        batch=chosen[0]['batch'],
-        outfits=outfits,
+        batch=chosen_batches[0] if len(chosen_batches) == 1 else ' / '.join(chosen_batches),
+        outfits=[outfit_labels[k] for k in outfits],
+        available_outfit_count=len(all_valid_outfits),
         clips=clips,
         skipped=list(dict.fromkeys(skipped)),
         learning=trace,
-        speech_rate=speech_rate,
+        speech_rate=effective_rate,
+        effective_speech_rate=effective_rate,
+        duration_source=duration_source,
+        segment_durations=seg_durs,
         aspect_ratio=aspect_ratio,
         benchmark_account=benchmark_account,
         estimated_speech_s=est_speech_s,
@@ -2017,6 +2243,7 @@ def apply_project(store, opts):
         opts = dict(
             opts,
             copy=old['script'],
+            project_name=opts.get('project_name') or old.get('name') or '',
             aspect_ratio=opts.get('aspect_ratio') or old.get('aspect_ratio') or '9:16',
             speech_rate=opts.get('speech_rate') or (old.get('speech_rate') if (old.get('speech_rate') and 3.5 <= float(old.get('speech_rate')) <= 5.0) else 4.5),
         )
@@ -2045,7 +2272,7 @@ def apply_project(store, opts):
     context_rows = [
         r for r in cat['items']
         if r['ready'] and r['store'] == p['store']
-        and (r['stage'] == 0 or (r['career'] == p['career'] and r['style'] == p['style'] and r['batch'] == p['batch']))
+        and (r['stage'] == 0 or (r['career'] == p['career'] and r['style'] == p['style']))
     ]
     # Also include any cross-batch supplemented clips used in p['clips'].
     seen_ctx = {r['id'] for r in context_rows}
@@ -2110,7 +2337,7 @@ def apply_project(store, opts):
     pid = source_pid or uid()
     with store.store.connect(True) as db:
         ts = now()
-        time_basis = 'specified_duration' if has_locked else 'speech_rate'
+        time_basis = 'specified_duration' if has_locked else (p.get('duration_source') or 'speech_rate')
         if old:
             if store._project(db, pid)['revision'] != old['revision']:
                 raise ProjectConflict('项目版本已变化，请重新打开')
@@ -2135,7 +2362,11 @@ def apply_project(store, opts):
         if has_locked:
             segments = [dict(id=s['id'], start_ms=s['start_ms'], end_ms=s['end_ms'], slots=[]) for s in old['segments']]
         else:
-            seg_durs, _ = _segment_durations(parts, speech_rate)
+            p_durs = p.get('segment_durations')
+            if isinstance(p_durs, list) and len(p_durs) == len(parts) and all(int(d) > 0 for d in p_durs):
+                seg_durs = [int(d) for d in p_durs]
+            else:
+                seg_durs, _ = _segment_durations(parts, speech_rate)
             if sum(seg_durs) != total and seg_durs:
                 scale = total / sum(seg_durs)
                 scaled = [max(300, round(d * scale)) for d in seg_durs]
@@ -2350,10 +2581,14 @@ def handle(handler, method, store):
             q = parse_qs(url.query)
             rel = q.get('path', [''])[0]
             strict = q.get('strict', [''])[0] == '1'
+            auto_shared = q.get('auto_shared', [''])[0] == '1'
             parts = rel.split('/')
             if any(not s.strip() or s in ('.', '..') or '\\' in s or len(s) > 220 for s in parts):
                 raise ValueError('目录无效')
             parts = [s.strip() for s in parts]
+            # Auto-lift 04_顾客付款 / 05_顾客离店 from per-outfit subfolder to batch-shared level during folder imports.
+            if auto_shared and len(parts) == 8 and parts[1] == '02_顾客素材' and parts[6] in BATCH_SHARED_FOLDER_SET:
+                parts = parts[:5] + parts[6:]
             if strict:
                 _validate_strict_dir_parts(parts[:-1])
             fields(parts[:-1])
@@ -2378,9 +2613,13 @@ def handle(handler, method, store):
                 try:
                     os.link(tmp.name, target)
                 except FileExistsError:
+                    if auto_shared and parts[-2] in BATCH_SHARED_FOLDER_SET:
+                        result = {'ok': True, 'duplicate': True, 'path': '/'.join(parts)}
+                        handler.send_data(result)
+                        return True
                     raise ValueError('目标目录已存在同名文件')
             enqueue_scan()
-            result = {'ok': True}
+            result = {'ok': True, 'path': '/'.join(parts)}
         elif method == 'POST':
             length = int(handler.headers.get('Content-Length', 0))
             if not 0 < length <= 262144:

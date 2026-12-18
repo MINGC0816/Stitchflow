@@ -93,35 +93,38 @@ FASHION_KEYWORDS_RE = re.compile(
 
 DETAIL_RULES = [
     (re.compile(r'双排扣.{0,8}小立领|小立领.{0,8}双排扣'), 'collar', '双排扣小立领'),
-    (re.compile(r'鸡心领'), 'collar', '鸡心领修饰线条'),
-    (re.compile(r'拼接.{0,4}水貂|拼.{0,4}水貂'), 'collar', '水貂毛拼接细节'),
-    (re.compile(r'狐狸毛毛领|山羊绒.{0,4}毛领|毛领.{0,4}山羊绒'), 'collar', '丰盈质感毛领'),
-    (re.compile(r'小熊猫|巧克力色.{0,8}图案|可爱.{0,4}图案'), 'chest', '立体针织图案'),
-    (re.compile(r'刺绣|重工'), 'chest', '桑蚕丝重工刺绣'),
-    (re.compile(r'扎花印染|扎花'), 'chest', '重工扎花印染'),
-    (re.compile(r'麦穗.{0,3}形状|麦穗'), 'chest', '立体麦穗肌理'),
-    (re.compile(r'镂空蕾丝|蕾丝镂空'), 'collar', '镂空蕾丝肌理'),
-    (re.compile(r'小开襟'), 'chest', '精致小开襟设计'),
-    (re.compile(r'小对襟'), 'chest', '新中式对襟细节'),
-    (re.compile(r'双排扣'), 'chest', '经典双排扣设计'),
-    (re.compile(r'小立领|立领.{0,3}设计'), 'collar', '利落小立领设计'),
-    (re.compile(r'连帽.{0,3}设计'), 'collar', '减龄连帽设计'),
-    (re.compile(r'全抽[刀到]'), 'fabric', '全抽刀显瘦工艺'),
-    (re.compile(r'轻薄皮板|皮板.{0,4}薄|毛量.{0,4}光泽'), 'fabric', '轻薄皮板光泽毛感'),
-    (re.compile(r'横排.{0,4}效果'), 'chest', '山羊绒横排肌理'),
-    (re.compile(r'蝙蝠袖'), 'sleeve', '宽松蝙蝠袖剪裁'),
-    (re.compile(r'花纱.{0,3}面料|花纱'), 'fabric', '质感花纱面料'),
-    (re.compile(r'竖坑条'), 'fabric', '显瘦竖坑条肌理'),
-    (re.compile(r'小拉毛|拉毛.{0,4}设计|拉毛拉的'), 'fabric', '软糯拉毛面料'),
-    (re.compile(r'小磨毛|小毛毛.{0,3}设计'), 'fabric', '内里亲肤磨毛'),
-    (re.compile(r'填充.{0,5}(?:鸭绒|鹅绒)|九零绒'), 'fabric', '轻盈饱满充绒'),
-    (re.compile(r'侧缝线'), 'waist', '显瘦前移侧缝线'),
-    (re.compile(r'小收褶|收褶.{0,3}设计|中缝线'), 'waist', '立体收褶廓形'),
-    (re.compile(r'小开叉|两穿'), 'waist', '两穿开叉百褶'),
-    (re.compile(r'半腰头'), 'waist', '高包容半腰头'),
-    (re.compile(r'小高领|半高领'), 'collar', '保暖小高领设计'),
-    (re.compile(r'看一下.{0,6}细节'), 'chest', '单品工艺细节'),
+    (re.compile(r'拼接.{0,8}水貂|拼.{0,8}水貂|水貂毛'), 'collar', '水貂毛拼接细节'),
+    (re.compile(r'狐狸毛毛领|山羊绒.{0,5}毛领|毛领.{0,5}山羊绒|大毛领|毛领'), 'collar', '丰盈质感毛领'),
+    (re.compile(r'鸡心领|V领|v领'), 'collar', '精致领口线条'),
+    (re.compile(r'镂空.{0,4}蕾丝|蕾丝.{0,4}镂空|肩部.{0,6}蕾丝|蕾丝'), 'collar', '镂空蕾丝肌理'),
+    (re.compile(r'露肩|斜肩|一字肩|肩部.{0,4}设计|垫肩'), 'collar', '精致肩颈剪裁'),
+    (re.compile(r'小熊猫|巧克力色.{0,8}图案|可爱.{0,4}图案|提花|提花纹'), 'chest', '立体提花图案'),
+    (re.compile(r'桑蚕丝|真丝|刺绣|重工'), 'chest', '桑蚕丝重工刺绣'),
+    (re.compile(r'扎花印染|扎花|扎染|印染|印花'), 'chest', '重工扎花印染'),
+    (re.compile(r'麦穗.{0,3}形状|麦穗|绞花|麻花'), 'chest', '立体编织肌理'),
+    (re.compile(r'盘扣|中式扣|小对襟|对襟'), 'chest', '新中式盘扣对襟'),
+    (re.compile(r'小开襟|开襟|门襟'), 'chest', '精致门襟设计'),
+    (re.compile(r'双排扣|单排扣|牛角扣|金属扣|扣子|纽扣|拉链'), 'chest', '精致五金扣饰'),
+    (re.compile(r'小立领|立领.{0,4}设计|立起来穿'), 'collar', '利落小立领设计'),
+    (re.compile(r'连帽.{0,4}设计|大帽子|连帽'), 'collar', '减龄连帽设计'),
+    (re.compile(r'小高领|半高领|堆堆领|翻领|娃娃领|领口'), 'collar', '精致领口细节'),
+    (re.compile(r'全抽[刀到]|抽刀'), 'fabric', '全抽刀显瘦工艺'),
+    (re.compile(r'轻薄皮板|皮板.{0,4}薄|毛量.{0,4}光泽|毛感.{0,5}(?:足|好|顺|密)|狐狸毛'), 'fabric', '丰盈光泽毛感'),
+    (re.compile(r'横排.{0,4}效果|竖坑条|束空调|坑条|罗纹'), 'fabric', '显瘦肌理织纹'),
+    (re.compile(r'蝙蝠袖|泡泡袖|灯笼袖|喇叭袖|插肩袖|袖口'), 'sleeve', '精致袖型袖口'),
+    (re.compile(r'花纱.{0,4}面料|花纱|粗花呢|人字纹|斜纹'), 'fabric', '质感花纱肌理'),
+    (re.compile(r'小拉毛|拉毛.{0,5}设计|拉毛拉的|拉毛'), 'fabric', '软糯拉毛质感'),
+    (re.compile(r'小磨毛|一点点磨毛|磨毛.{0,5}设计|磨毛|加绒|内里.{0,4}(?:绒|毛)|德绒'), 'fabric', '内里亲肤磨毛'),
+    (re.compile(r'填充.{0,5}(?:鸭绒|鹅绒)|九零绒|鹅绒|白鸭绒'), 'fabric', '轻盈饱满充绒'),
+    (re.compile(r'羊毛混纺|纯羊毛|山羊绒|羊绒|双面呢|澳毛|美利奴|马海毛|羊驼毛|安哥拉'), 'fabric', '奢软羊毛绒面料'),
+    (re.compile(r'侧缝线|中缝线|压褶|小收褶|收褶.{0,4}设计|百褶'), 'waist', '立体收褶剪裁'),
+    (re.compile(r'小开叉|开叉|两穿|下摆|脚口|裤脚'), 'hem', '精致开叉下摆'),
+    (re.compile(r'半腰头|松紧腰|高腰.{0,4}设计|腰头|抽绳|腰带'), 'waist', '高包容腰头设计'),
+    (re.compile(r'口袋|暗袋|贴袋|插袋'), 'waist', '实用细节口袋'),
+    (re.compile(r'拼接|拼色|撞色|包边|走线|手工'), 'fabric', '精致拼接工艺'),
+    (re.compile(r'看一下.{0,6}细节|看下.{0,6}细节|看.{0,4}细节|背面|后面做|里面做'), 'chest', '单品细节特写'),
 ]
+DEICTIC_DETAIL_RE = re.compile(r'你看(?:这|它)|这边做|这里做|里面(?:是|做)|后面(?:是|做)|背面|翻过来|摸起来|摸着|近看|细节')
 
 DEFAULT_OPTIONS = {
     'max_pause_ms': 220,
@@ -139,6 +142,7 @@ DEFAULT_OPTIONS = {
     'bgm_track': '00_轻奢法式钢琴萨克斯.wav',
     'cover_enabled': True,
     'auto_order_clips': True,
+    'playback_speed': 1.0,
 }
 
 
@@ -176,6 +180,7 @@ def connect():
             units_json TEXT NOT NULL DEFAULT '[]',
             clip_kind TEXT NOT NULL DEFAULT 'talking',
             summary_json TEXT NOT NULL DEFAULT '{}',
+            mirror_fix INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )"""
@@ -187,6 +192,7 @@ def connect():
             ('units_json', "TEXT NOT NULL DEFAULT '[]'"),
             ('clip_kind', "TEXT NOT NULL DEFAULT 'talking'"),
             ('summary_json', "TEXT NOT NULL DEFAULT '{}'"),
+            ('mirror_fix', 'INTEGER NOT NULL DEFAULT 1'),
         ],
     )
     db.execute(
@@ -288,6 +294,7 @@ def _asset_dict(row, include_transcript=False):
         width=int(row['width'] or 0),
         height=int(row['height'] or 0),
         orientation=row['orientation'] or 'portrait',
+        mirror_fix=bool(row['mirror_fix']) if 'mirror_fix' in row.keys() else True,
         has_audio=bool(m.get('has_audio', True)),
         clip_kind=clip_kind,
         clip_label=summary.get('clip_label') or ('细节特写' if clip_kind == 'broll' else '博主出镜讲解'),
@@ -321,8 +328,28 @@ def _project_asset_ids(prow) -> list[str]:
     return ids
 
 
+def _clamp_playback_speed(val) -> float:
+    try:
+        sp = float(val)
+    except (TypeError, ValueError):
+        return 1.0
+    if not (sp == sp):  # NaN guard
+        return 1.0
+    sp = max(0.5, min(2.5, sp))
+    return round(sp, 2)
+
+
+def _atempo_chain(speed: float) -> str:
+    """Build valid FFmpeg pitch-preserving atempo filter chain for speeds in [0.5, 2.5]."""
+    sp = _clamp_playback_speed(speed)
+    if sp <= 2.0:
+        return f'atempo={sp:.4f}'
+    return f'atempo=2.0,atempo={sp / 2.0:.4f}'
+
+
 def _normalize_options(raw_opts: dict | None) -> dict:
     opts = {**DEFAULT_OPTIONS, **(raw_opts or {})}
+    opts['playback_speed'] = _clamp_playback_speed(opts.get('playback_speed', 1.0))
     try:
         opts['subtitle_style'] = sub_style_mod.validate(opts.get('subtitle_style') or sub_style_mod.DEFAULT)
     except Exception:
@@ -368,6 +395,9 @@ def _project_dict(row, asset_map: dict | None = None):
     if assets_list:
         d['assets'] = assets_list
         d['asset'] = assets_list[0]
+        d['mirror_fix'] = all(bool(a.get('mirror_fix', True)) for a in assets_list)
+    else:
+        d['mirror_fix'] = True
     return d
 
 
@@ -409,6 +439,33 @@ def _make_sdr_cover(source: Path, target: Path):
         media.cover(source, target)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def set_asset_mirror(aid: str, mirror_fix: bool) -> dict:
+    val = 1 if mirror_fix else 0
+    with closing(connect()) as db:
+        row = db.execute('SELECT * FROM assets WHERE id=?', (aid,)).fetchone()
+        if not row:
+            raise LookupError('素材不存在')
+        db.execute('UPDATE assets SET mirror_fix=?, updated_at=? WHERE id=?', (val, now(), aid))
+        db.commit()
+        updated = db.execute('SELECT * FROM assets WHERE id=?', (aid,)).fetchone()
+    return _asset_dict(updated, include_transcript=True)
+
+
+def set_project_mirror(pid: str, mirror_fix: bool) -> dict:
+    val = 1 if mirror_fix else 0
+    with closing(connect()) as db:
+        prow = db.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone()
+        if not prow:
+            raise LookupError('精剪任务不存在')
+        aids = _project_asset_ids(prow)
+        ts = now()
+        for aid in aids:
+            db.execute('UPDATE assets SET mirror_fix=?, updated_at=? WHERE id=?', (val, ts, aid))
+        db.execute('UPDATE projects SET updated_at=? WHERE id=?', (ts, pid))
+        db.commit()
+    return get_project_dict(pid)
 
 
 def ensure_preview(asset_row) -> Path:
@@ -1121,15 +1178,84 @@ def _match_best_detail_rule(kept: list[dict], idx: int) -> tuple[int, str, str] 
     return None
 
 
-def _auto_detect_detail_segments(items: list[dict]) -> None:
-    """Identify spaced, high-value garment detail explanation clauses if not already tagged."""
+def _visual_garment_presence(asset_id: str, at_ms: int) -> float:
+    """Fast cached visual check returning foreground garment coverage ratio (0..1) outside blogger's face."""
+    if not asset_id:
+        return 0.25
+    vdir = CACHE / 'detail_vis'
+    vdir.mkdir(parents=True, exist_ok=True)
+    bucket_ms = max(0, (int(at_ms) // 600) * 600)
+    with closing(connect()) as db:
+        row = db.execute('SELECT rel, hash FROM assets WHERE id=?', (asset_id,)).fetchone()
+    if not row:
+        return 0.25
+    src = ORIGINALS / row['rel']
+    if not src.is_file():
+        return 0.25
+    fp = row['hash'] or asset_id
+    key = hashlib.sha256(f'v1:{fp}:{bucket_ms}'.encode()).hexdigest()[:22]
+    cfile = vdir / f'{key}.json'
+    if cfile.is_file():
+        try:
+            return float(json.loads(cfile.read_text(encoding='utf-8')).get('cov', 0.25))
+        except Exception:
+            pass
+    cov = 0.25
+    tmp = vdir / f'{key}.{os.getpid()}.{threading.get_ident()}.jpg'
+    try:
+        media.run([
+            media.binary('ffmpeg'), '-nostdin', '-v', 'error', '-y',
+            '-ss', f'{max(0, int(at_ms)) / 1000.0:.3f}', '-i', str(src),
+            '-frames:v', '1', '-vf', 'scale=240:-2', '-q:v', '5', str(tmp),
+        ], 20)
+        if tmp.is_file() and tmp.stat().st_size > 0:
+            import cv2, numpy as np
+            from app.video import video_privacy as vp
+            img = cv2.imread(str(tmp))
+            if img is not None and img.size > 0:
+                ih, iw = img.shape[:2]
+                wall = img[int(ih * 0.10):max(int(ih * 0.12) + 2, int(ih * 0.22)), int(iw * 0.15):int(iw * 0.85)]
+                wall_med = np.median(wall.reshape(-1, 3), axis=0) if wall.size > 0 else np.array([170.0, 170.0, 170.0])
+                y0, y1 = int(ih * 0.36), int(ih * 0.88)
+                x0, x1 = int(iw * 0.05), int(iw * 0.95)
+                roi = img[y0:y1, x0:x1].astype(np.float32)
+                cdiff = np.linalg.norm(roi - wall_med.reshape(1, 1, 3), axis=2)
+                gray = cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+                grad = cv2.magnitude(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
+                fg = (cdiff > 34.0) | ((cdiff > 20.0) & (grad > 28.0))
+                try:
+                    det = cv2.FaceDetectorYN.create(str(vp.detector_model()), '', (iw, ih), 0.5, 0.3, 5000)
+                    _, faces = det.detect(img)
+                    if faces is not None and len(faces) > 0:
+                        best = max(faces, key=lambda r: float(r[2] * r[3]) * float(r[-1]))
+                        fx0, fy0, fw, fh = best[0], best[1], best[2], best[3]
+                        mx0 = max(0, int(fx0 - 0.35 * fw) - x0)
+                        mx1 = min(fg.shape[1], int(fx0 + 1.35 * fw) - x0)
+                        my1 = min(fg.shape[0], max(0, int(fy0 + 2.0 * fh) - y0))
+                        if mx1 > mx0 and my1 > 0:
+                            fg[:my1, mx0:mx1] = False
+                except Exception:
+                    pass
+                cov = round(float(fg.mean()), 4)
+        cfile.write_text(json.dumps({'cov': cov}), encoding='utf-8')
+    except Exception:
+        pass
+    finally:
+        tmp.unlink(missing_ok=True)
+    return cov
+
+
+def _auto_detect_detail_segments(items: list[dict], *, force: bool = False) -> None:
+    """Multimodal detail showcase detector (comprehensive fashion semantics + visual garment presence)."""
     kept = [it for it in items if it.get('keep')]
     if not kept:
         return
-    if any(it.get('detail_zoom') for it in kept):
-        return
+    if force:
+        for it in items:
+            it['detail_zoom'] = False
+            it['detail_label'] = ''
+            it['detail_target'] = ''
 
-    # Estimate cumulative kept speech time to enforce tasteful >= 13.5s spacing between detail push-ins
     cum_ms = 0
     tl_pos: dict[str, int] = {}
     for it in kept:
@@ -1137,42 +1263,58 @@ def _auto_detect_detail_segments(items: list[dict]) -> None:
         cum_ms += int(it.get('duration_ms') or 0)
     total_kept_ms = cum_ms
 
-    candidates: list[tuple[int, int, str, str]] = []
+    existing_tls: list[int] = [tl_pos[it['id']] for it in kept if it.get('detail_zoom')]
+
+    candidates: list[tuple[int, int, str, str, bool]] = []
     for idx, it in enumerate(kept):
+        if it.get('detail_zoom'):
+            continue
         t_cur = tl_pos[it['id']]
-        if t_cur < 4500 or t_cur > total_kept_ms - 4500:
+        if t_cur < 2800 or t_cur > total_kept_ms - 2500:
             continue
         m = _match_best_detail_rule(kept, idx)
         if m is not None:
-            candidates.append((idx, m[0], m[1], m[2]))
+            candidates.append((idx, m[0], m[1], m[2], False))
+        else:
+            txt = str(it.get('display_text') or it.get('text') or '')
+            if DEICTIC_DETAIL_RE.search(txt):
+                candidates.append((idx, 99, 'chest', '单品细节特写', True))
 
-    last_trigger_tl = -999999
+    MIN_SPACING_MS = 5400
+    triggered_tls = list(existing_tls)
     c_ptr = 0
     while c_ptr < len(candidates):
-        idx, prio, target, label = candidates[c_ptr]
+        idx, prio, target, label, is_deictic = candidates[c_ptr]
         t_cur = tl_pos[kept[idx]['id']]
-        if t_cur - last_trigger_tl < 13500:
+        if any(abs(t_cur - et) < MIN_SPACING_MS for et in triggered_tls):
             c_ptr += 1
             continue
-        # Look ahead within a 7.5s local neighborhood in the same clip for a more concrete/higher-priority visual detail
+
         best_j = c_ptr
-        best_idx, best_prio, best_target, best_label = idx, prio, target, label
+        best_idx, best_prio, best_target, best_label, best_deictic = idx, prio, target, label, is_deictic
         j = c_ptr + 1
         while j < len(candidates):
-            j_idx, j_prio, j_target, j_label = candidates[j]
+            j_idx, j_prio, j_target, j_label, j_deictic = candidates[j]
             j_t = tl_pos[kept[j_idx]['id']]
-            if kept[j_idx].get('asset_id') != kept[idx].get('asset_id') or (j_t - t_cur) > 7500:
+            if kept[j_idx].get('asset_id') != kept[idx].get('asset_id') or (j_t - t_cur) > 3400:
                 break
             if j_prio < best_prio:
                 best_j = j
-                best_idx, best_prio, best_target, best_label = j_idx, j_prio, j_target, j_label
+                best_idx, best_prio, best_target, best_label, best_deictic = j_idx, j_prio, j_target, j_label, j_deictic
             j += 1
 
         chosen = kept[best_idx]
+        mid_ms = (int(chosen['start_ms']) + int(chosen['end_ms'])) // 2
+        cov = _visual_garment_presence(chosen.get('asset_id') or '', mid_ms)
+        min_cov = 0.22 if best_deictic else 0.08
+        if cov < min_cov:
+            c_ptr = best_j + 1
+            continue
+
         chosen['detail_zoom'] = True
         chosen['detail_target'] = best_target
         chosen['detail_label'] = best_label
-        last_trigger_tl = tl_pos[chosen['id']]
+        triggered_tls.append(tl_pos[chosen['id']])
         c_ptr = best_j + 1
 
 
@@ -1201,7 +1343,7 @@ def _locate_garment_detail_focus(asset_id: str, at_ms: int, detail_target: str =
     if not source.is_file():
         return (0.50, default_fy)
     fp = row['hash'] or asset_id
-    cache_key = hashlib.sha256(f'{fp}:{bucket_ms}:{target_kind}:{peak_zoom:.2f}'.encode()).hexdigest()[:24]
+    cache_key = hashlib.sha256(f'v2-xy:{fp}:{bucket_ms}:{target_kind}:{peak_zoom:.2f}'.encode()).hexdigest()[:24]
     cache_file = focus_dir / f'{cache_key}.json'
     if cache_file.is_file():
         try:
@@ -1274,8 +1416,15 @@ def _locate_garment_detail_focus(asset_id: str, at_ms: int, detail_target: str =
                     w_sum = float(mask_w.sum())
                     if w_sum > 1e-3:
                         xs = np.linspace((x0_g + 0.5) / iw, (x1_g - 0.5) / iw, roi.shape[1], dtype=np.float32)
+                        ys = np.linspace((y0_g + 0.5) / ih, (y1_g - 0.5) / ih, roi.shape[0], dtype=np.float32)
                         garment_cx = float((mask_w.sum(axis=0) * xs).sum() / w_sum)
-                        fx = 0.50 + 0.55 * (garment_cx - 0.50)
+                        garment_cy = float((mask_w.sum(axis=1) * ys).sum() / w_sum)
+                        fx = 0.50 + 0.78 * (garment_cx - 0.50)
+                        fy = default_fy * 0.45 + garment_cy * 0.55
+                        if target_kind == 'collar':
+                            fy = min(fy, garment_cy - 0.05)
+                        elif target_kind in ('waist', 'hem'):
+                            fy = max(fy, garment_cy + 0.04)
 
                 if face_box is not None and target_kind == 'collar':
                     _, fy0, _, fh = face_box
@@ -1580,7 +1729,7 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
         if same_prev_asset:
             raw_gap = s0 - int(prev_seg['end_ms'])
             contiguous_index = (int(seg['index']) == int(prev_seg['index']) + 1)
-            if contiguous_index and raw_gap >= 0 and (not trim_pauses or raw_gap <= max_pause_ms + 130):
+            if contiguous_index and raw_gap >= 0 and (not trim_pauses or raw_gap <= max(max_pause_ms + 680, 900)):
                 prev_clip = clips[-1]
                 new_src_end = max(prev_clip['source_end_ms'], target_src_end)
                 prev_clip['source_end_ms'] = new_src_end
@@ -1612,7 +1761,7 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
         src_e = target_src_end
         if src_e <= src_s + 100:
             src_e = min(a_dur, src_s + 180)
-        zoom = (1.06 if (zoom_idx % 2 == 1) else 1.00) if micro_zoom else 1.00
+        zoom = (1.11 if (zoom_idx % 2 == 1) else 1.00) if micro_zoom else 1.00
         is_source_switch = bool(prev_seg is not None and not same_prev_asset)
         clip = dict(
             index=len(clips),
@@ -1643,7 +1792,7 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
     # Second pass: optional silent 0.80s cover intro (0.45s hold + 0.35s curtain reveal) + exact 30fps frame quantization
     enable_detail_zoom = bool(options.get('detail_zoom_enabled', True))
     peak_detail_zoom = max(1.18, min(1.65, float(options.get('detail_zoom_scale') or 1.36)))
-    cover_intro_frames = 24 if (bool(options.get('cover_enabled', True)) and clips) else 0
+    cover_intro_frames = 3 if (bool(options.get('cover_enabled', True)) and clips) else 0
     cover_intro_ms = round(cover_intro_frames * 1000.0 / fps)
     detail_zooms = []
     frame_cursor = cover_intro_frames
@@ -1686,14 +1835,15 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
                         end_ms=cs + 3400,
                     )
                 )
-            if enable_detail_zoom and rc.get('detail_zoom') and src_frames >= 45:
-                safe_end_f = max(42, src_frames - 2) if src_frames >= 48 else src_frames
-                f_st = max(0, round((int(rc['src_start_ms']) - int(clip['source_start_ms']) - 100) * fps / 1000.0))
-                raw_fe = round((int(rc['src_end_ms']) - int(clip['source_start_ms']) + 220) * fps / 1000.0)
-                f_ed = min(safe_end_f, max(f_st + 84, min(f_st + 165, raw_fe)))
-                if f_ed - f_st < 45 and safe_end_f >= 45:
-                    f_st = max(0, f_ed - 60)
-                if f_ed - f_st >= 42:
+            if enable_detail_zoom and rc.get('detail_zoom') and src_frames >= 66:
+                lead_margin = 8 if src_frames >= 96 else 3
+                safe_end_f = max(60, src_frames - lead_margin)
+                f_st = max(lead_margin, round((int(rc['src_start_ms']) - int(clip['source_start_ms']) - 320) * fps / 1000.0))
+                raw_fe = round((int(rc['src_end_ms']) - int(clip['source_start_ms']) + 420) * fps / 1000.0)
+                f_ed = min(safe_end_f, max(f_st + 110, min(f_st + 165, raw_fe)))
+                if f_ed - f_st < 66 and safe_end_f - lead_margin >= 66:
+                    f_st = max(lead_margin, f_ed - 96)
+                if f_ed - f_st >= 62:
                     mid_src_ms = (int(rc['src_start_ms']) + int(rc['src_end_ms'])) // 2
                     fx, fy = _locate_garment_detail_focus(
                         clip['asset_id'],
@@ -1718,7 +1868,7 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
         # Merge adjacent detail windows inside the same clip so consecutive detail clauses glide smoothly as one
         merged_wins = []
         for dw in raw_d_wins:
-            if merged_wins and dw['clip_start_frame'] <= merged_wins[-1]['clip_end_frame'] + 28:
+            if merged_wins and dw['clip_start_frame'] <= merged_wins[-1]['clip_end_frame'] + 8:
                 prev_dw = merged_wins[-1]
                 prev_dw['clip_end_frame'] = min(src_frames, max(prev_dw['clip_end_frame'], dw['clip_end_frame']))
             else:
@@ -1726,7 +1876,8 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
 
         for dw in merged_wins:
             span_f = dw['clip_end_frame'] - dw['clip_start_frame']
-            ramp_f = max(6, min(11, span_f // 3))
+            # Slow silky cinema dolly: ~0.95s-1.40s push-in & pull-out (never sudden snap!)
+            ramp_f = max(26, min(42, int(span_f * 0.36)))
             dw['ramp_frames'] = ramp_f
             dw['ramp_ms'] = round(ramp_f * 1000.0 / fps)
             dw['start_ms'] = tl_start_ms + round(dw['clip_start_frame'] * 1000.0 / fps)
@@ -1774,12 +1925,35 @@ def compute_timeline_and_stats(segments: list[dict], options: dict, asset_durati
     )
 
 
+def _balanced_single_line_split(text: str, max_chars: int = 12) -> list[str]:
+    """Split text into balanced single-line chunks (<=12 chars, zero 1-char orphans, zero 2-line wrap)."""
+    clean = captions.display(text)
+    n = len(clean)
+    if n == 0:
+        return []
+    if n <= max_chars:
+        return [clean]
+    # Split into k equal-length chunks (e.g. 13 -> 7+6, 16 -> 8+8, 18 -> 9+9)
+    k = (n + max_chars - 1) // max_chars
+    base, rem = divmod(n, k)
+    out = []
+    pos = 0
+    for i in range(k):
+        ln = base + (1 if i < rem else 0)
+        out.append(clean[pos:pos + ln])
+        pos += ln
+    return [x for x in out if x]
+
+
 def _build_editorial_cues(clips: list[dict]) -> list[dict]:
-    """Split clip cues into <=14-char Video Creation-style single-line editorial clauses."""
+    """Split clip cues into guaranteed single-line, strictly non-overlapping clauses so libass NEVER stacks subtitles."""
     raw_cues = []
     for clip in clips:
         for c in clip.get('cues') or []:
-            parts = captions.clauses(c.get('text') or '', max_length=14)
+            raw_parts = captions.clauses(c.get('text') or '', max_length=12)
+            parts = []
+            for rp in raw_parts:
+                parts.extend(_balanced_single_line_split(rp, 12))
             if not parts:
                 continue
             c0, c1 = int(c['start_ms']), int(c['end_ms'])
@@ -1795,7 +1969,23 @@ def _build_editorial_cues(clips: list[dict]) -> list[dict]:
                 if nxt_t > prev_t:
                     raw_cues.append(dict(start_ms=prev_t, end_ms=nxt_t, text=ptxt, display=captions.display(ptxt)))
                     prev_t = nxt_t
-    return raw_cues
+
+    # Strictly enforce >=20ms gap between consecutive cues so libass collision-avoidance NEVER pushes a line upward!
+    raw_cues.sort(key=lambda x: (int(x['start_ms']), int(x['end_ms'])))
+    clean_cues = []
+    for cue in raw_cues:
+        st, ed = int(cue['start_ms']), int(cue['end_ms'])
+        if clean_cues:
+            prev = clean_cues[-1]
+            if prev['end_ms'] > st - 20:
+                prev['end_ms'] = max(prev['start_ms'] + 60, st - 20)
+            if st < prev['end_ms'] + 15:
+                st = prev['end_ms'] + 15
+        if ed > st + 40:
+            cue['start_ms'] = st
+            cue['end_ms'] = ed
+            clean_cues.append(cue)
+    return clean_cues
 
 
 def _split_look_badge(badge: str) -> tuple[str, str]:
@@ -1829,25 +2019,30 @@ def _build_ass_with_chapters(cues: list[dict], chapters: list[dict], style: dict
     sans_font = 'Noto Sans CJK SC'
     serif_font = 'Noto Serif CJK SC'
     eyebrow_size = max(24, round(34 * scale))
-    title_size = max(40, round(60 * scale))
-    det_size = max(22, round(30 * scale))
+    title_size = max(42, round(60 * scale))
+    det_eye_size = max(22, round(32 * scale))
+    det_title_size = max(38, round(56 * scale))
     margin_l = max(36, round(width * 0.050))
     margin_v = max(84, round(height * (0.068 if height >= width else 0.075)))
     bar_w = max(4, round(5 * scale))
     bar_h_two = max(72, round(104 * scale))
+    bar_h_det = max(68, round(98 * scale))
     bar_h_one = max(44, round(60 * scale))
     text_x = margin_l + max(18, round(24 * scale))
     eyebrow_y = margin_v
     title_y_two = margin_v + max(32, round(43 * scale))
+    det_title_dy = max(30, round(40 * scale))
     bar_y = margin_v + max(4, round(6 * scale))
-    stack_offset_v = margin_v + bar_h_two + max(26, round(34 * scale))
+    stack_offset_v = margin_v + bar_h_two + max(30, round(40 * scale))
 
-    # Champagne gold #E8D5B7 -> ASS BGR &H00B7D5E8 (slightly brighter #F2E2C6 -> &H00C6E2F2)
+    # Unified luxury editorial palette: champagne gold (#F0DCC0 -> &H00C0DCF0) + crisp ivory serif (#FFFFFF)
+    # Clean semi-opaque dark hairline outline + soft drop shadow guarantees crisp legibility on bright walls & hangers!
     styles_extra = [
-        f'Style: LookBar,{sans_font},20,&H00C0DCF0,&H00C0DCF0,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,0,2.0,7,{margin_l},{margin_l},{bar_y},1',
-        f'Style: LookEyebrow,{sans_font},{eyebrow_size},&H00C0DCF0,&H00C0DCF0,&H78141210,&H6E000000,-1,0,0,0,100,100,6.2,0,1,1.0,2.2,7,{text_x},{margin_l},{eyebrow_y},1',
-        f'Style: LookTitle,{serif_font},{title_size},&H00FFFFFF,&H00FFFFFF,&H68141210,&H70000000,-1,0,0,0,100,100,2.0,0,1,1.1,2.8,7,{text_x},{margin_l},{title_y_two},1',
-        f'Style: DetailPill,{sans_font},{det_size},&H00F2F4F8,&H00F2F4F8,&H70141210,&H6E000000,-1,0,0,0,100,100,2.2,0,1,1.0,2.0,7,{text_x},{margin_l},{margin_v},1',
+        f'Style: LookBar,{sans_font},20,&H00C0DCF0,&H00C0DCF0,&H55000000,&H68000000,0,0,0,0,100,100,0,0,1,0.8,2.2,7,{margin_l},{margin_l},{bar_y},1',
+        f'Style: LookEyebrow,{sans_font},{eyebrow_size},&H00C0DCF0,&H00C0DCF0,&H48141210,&H60000000,-1,0,0,0,100,100,6.2,0,1,1.6,2.4,7,{text_x},{margin_l},{eyebrow_y},1',
+        f'Style: LookTitle,{serif_font},{title_size},&H00FFFFFF,&H00FFFFFF,&H3E141210,&H62000000,-1,0,0,0,100,100,2.0,0,1,1.8,3.0,7,{text_x},{margin_l},{title_y_two},1',
+        f'Style: DetailEyebrow,{sans_font},{det_eye_size},&H00C0DCF0,&H00C0DCF0,&H44141210,&H5E000000,-1,0,0,0,100,100,6.0,0,1,1.6,2.4,7,{text_x},{margin_l},{eyebrow_y},1',
+        f'Style: DetailTitle,{serif_font},{det_title_size},&H00FFFFFF,&H00FFFFFF,&H3A141210,&H60000000,-1,0,0,0,100,100,2.2,0,1,1.9,3.2,7,{text_x},{margin_l},{title_y_two},1',
     ]
     base_ass = base_ass.replace(
         '\n\n[Events]\n',
@@ -1888,13 +2083,23 @@ def _build_ass_with_chapters(cues: list[dict], chapters: list[dict], style: dict
         lbl = str(dz.get('label') or '').strip().replace('{', '(').replace('}', ')')
         st = max(920, int(dz.get('start_ms') or 0))
         ed = int(dz.get('end_ms') or 0)
-        zval = float(dz.get('zoom') or 1.36)
         if lbl and ed > st + 400:
             overlaps_chap = any(not (ed <= int(c['start_ms']) or st >= int(c['end_ms'])) for c in ch_list)
-            mv = stack_offset_v if overlaps_chap else margin_v
+            base_y = stack_offset_v if overlaps_chap else margin_v
+            d_bar_y = base_y + max(4, round(6 * scale))
+            d_ttl_y = base_y + det_title_dy
+            t0, t1 = captions.ass_time(st), captions.ass_time(ed)
             extra_events.append(
-                f'Dialogue: 2,{captions.ass_time(st)},{captions.ass_time(ed)},DetailPill,,0,0,0,,'
-                f'{{\\fad(220,260)\\pos({text_x},{mv})\\blur0.5}}DETAIL · {lbl}'
+                f'Dialogue: 2,{t0},{t1},LookBar,,0,0,0,,'
+                f'{{\\fad(360,420)\\pos({margin_l},{d_bar_y})\\p1}}m 0 0 l {bar_w} 0 l {bar_w} {bar_h_det} l 0 {bar_h_det}{{\\p0}}'
+            )
+            extra_events.append(
+                f'Dialogue: 2,{t0},{t1},DetailEyebrow,,0,0,0,,'
+                f'{{\\fad(360,420)\\pos({text_x},{base_y})\\blur0.4}}DETAIL'
+            )
+            extra_events.append(
+                f'Dialogue: 2,{t0},{t1},DetailTitle,,0,0,0,,'
+                f'{{\\fad(360,420)\\pos({text_x},{d_ttl_y})\\blur0.4}}{lbl}'
             )
     if extra_events:
         base_ass = base_ass.rstrip('\n') + '\n' + '\n'.join(extra_events) + '\n'
@@ -2124,7 +2329,7 @@ def update_project_segments(pid: str, body: dict):
     return get_project_dict(pid)
 
 
-def export_jianying_zip(pid: str, work_dir: Path) -> Path:
+def export_jianying_package(pid: str, work_dir: Path, name: str | None = None, use_preview: bool = False) -> tuple[Path, dict]:
     """Package an editable Jianying Pro draft ZIP with deduplicated source media, BGM & subtitles."""
     from app.video import video_jianying
 
@@ -2150,6 +2355,11 @@ def export_jianying_zip(pid: str, work_dir: Path) -> Path:
     paths, sizes, durations = {}, {}, {}
     for aid, r in arows.items():
         src = ORIGINALS / r['rel']
+        if use_preview:
+            try:
+                src = ensure_preview(r)
+            except Exception:
+                pass
         if not src.is_file():
             raise FileNotFoundError(f"原片不存在：{r['name']}")
         paths[aid] = src
@@ -2157,11 +2367,13 @@ def export_jianying_zip(pid: str, work_dir: Path) -> Path:
         sizes[aid] = (int(info['width']), int(info['height']))
         durations[aid] = int(info['duration_ms'])
 
+    speed = _clamp_playback_speed(opts.get('playback_speed', 1.0))
     shots = []
     for c in clips:
         aid = c.get('asset_id') or aids[0]
-        dur_ms = int(c['duration_ms'])
-        frames = max(1, round(dur_ms * 30 / 1000.0))
+        src_dur_ms = int(c['duration_ms'])
+        eff_dur_ms = max(100, int(round(src_dur_ms / speed)))
+        frames = max(1, round(eff_dur_ms * 30 / 1000.0))
         d_wins = c.get('detail_windows') or []
         eff_zoom = float(d_wins[0]['zoom']) if (d_wins and opts.get('detail_zoom_enabled', True)) else float(c.get('zoom') or 1.0)
         shots.append(
@@ -2170,9 +2382,9 @@ def export_jianying_zip(pid: str, work_dir: Path) -> Path:
                 source_start_ms=int(c['source_start_ms']),
                 source_end_ms=int(c['source_end_ms']),
                 source_duration_ms=durations.get(aid, 0),
-                duration_ms=dur_ms,
+                duration_ms=eff_dur_ms,
                 frames=frames,
-                playback_rate=1.0,
+                playback_rate=speed,
                 zoom=eff_zoom,
             )
         )
@@ -2181,8 +2393,8 @@ def export_jianying_zip(pid: str, work_dir: Path) -> Path:
     intro_shift = int(stats.get('cover_intro_ms') or 0)
     jy_cues = [
         dict(
-            start_ms=max(0, c['start_ms'] - intro_shift),
-            end_ms=max(100, c['end_ms'] - intro_shift),
+            start_ms=max(0, int(round((c['start_ms'] - intro_shift) / speed))),
+            end_ms=max(100, int(round((c['end_ms'] - intro_shift) / speed))),
             text=c['display'],
         )
         for c in cues
@@ -2192,7 +2404,7 @@ def export_jianying_zip(pid: str, work_dir: Path) -> Path:
         id=pid,
         width=width,
         height=height,
-        duration_ms=max(0, int(stats.get('output_duration_ms') or 0) - intro_shift),
+        duration_ms=max(0, int(round((int(stats.get('output_duration_ms') or 0) - intro_shift) / speed))),
         shots=shots,
         captions=jy_cues if opts.get('subtitles_enabled', True) else [],
         subtitle_style=opts.get('subtitle_style') or dict(sub_style_mod.DEFAULT),
@@ -2247,9 +2459,26 @@ def export_jianying_zip(pid: str, work_dir: Path) -> Path:
             pass
         return built
 
-    draft_title = f"博主讲解-{proj.get('store') or '门店'}-{proj.get('shoot_date') or ''}-{pid[:6]}"
-    archive, _ = video_jianying.package_draft(work_dir, draft_title, _build)
+    draft_title = name or f"博主讲解-{proj.get('store') or '门店'}-{proj.get('shoot_date') or ''}-{pid[:6]}"
+    return video_jianying.package_draft(work_dir, draft_title, _build, use_preview=use_preview)
+
+
+def export_jianying_zip(pid: str, work_dir: Path) -> Path:
+    archive, _ = export_jianying_package(pid, work_dir)
     return archive
+
+
+def _blogger_jianying_jobs():
+    from app.video.video_jianying import AsyncJianyingJobs
+    return AsyncJianyingJobs(
+        CACHE / 'jianying_packages',
+        export_jianying_package,
+        lambda pid, jid: f'{PREFIX}projects/{pid}/jianying-drafts/{jid}/download',
+        thread_name='blogger-jianying',
+    )
+
+
+JIANYING_JOBS = _blogger_jianying_jobs()
 
 
 def _build_detail_zoompan_vf(width: int, height: int, fps: int, base_zoom: float, detail_windows: list[dict]) -> list[str]:
@@ -2271,12 +2500,13 @@ def _build_detail_zoompan_vf(width: int, height: int, fps: int, base_zoom: float
     for dw in detail_windows:
         f0 = int(dw['clip_start_frame'])
         f1 = int(dw['clip_end_frame'])
-        ramp = max(4, int(dw.get('ramp_frames') or 10))
+        ramp = max(18, int(dw.get('ramp_frames') or 32))
         pz = float(dw.get('zoom') or 1.36)
         fx = float(dw.get('fx') or 0.50)
         fy = float(dw.get('fy') or 0.58)
         u_expr = f'min(clip((on-{f0})/{ramp},0,1),clip(({f1}-on)/{ramp},0,1))'
-        a_expr = f'(st(0,{u_expr})*0+ld(0)*ld(0)*(3-2*ld(0)))'
+        # Quintic smootherstep u^3*(u*(6u-15)+10) -> zero-jerk silky start & stop!
+        a_expr = f'(st(0,{u_expr})*0+ld(0)*ld(0)*ld(0)*(ld(0)*(ld(0)*6-15)+10))'
         z_terms.append(f'({pz - base_zoom:.4f})*{a_expr}')
         cx_terms.append(f'({fx - cx0:.5f})*{a_expr}')
         cy_terms.append(f'({fy - cy0:.5f})*{a_expr}')
@@ -2288,11 +2518,12 @@ def _build_detail_zoompan_vf(width: int, height: int, fps: int, base_zoom: float
     y_str = f'clip(ih*({cy_str})-ih/(2*zoom),0,ih-ih/zoom)'
 
     return [
+        f'fps={fps},setpts=PTS-STARTPTS',
         f'scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos',
         f'crop={ss_w}:{ss_h}:(iw-{ss_w})/2:(ih-{ss_h})/2',
         f"zoompan=z='{z_str}':x='{x_str}':y='{y_str}':d=1:s={width}x{height}:fps={fps}",
-        'unsharp=5:5:0.38:5:5:0.0',
-        'setsar=1,format=yuv420p',
+        'unsharp=5:5:0.35:5:5:0.0',
+        'setsar=1,setpts=PTS-STARTPTS,format=yuv420p',
     ]
 
 
@@ -2385,6 +2616,7 @@ def _run_export(pid: str):
         clean_vocals: dict[str, Path] = {}
         tones: dict[str, str] = {}
         has_audios: dict[str, bool] = {}
+        mirror_map: dict[str, bool] = {}
         dur_map: dict[str, int] = {}
         denoise_on = bool(opts.get('denoise_enabled', True))
         for a_idx, aid in enumerate(aids):
@@ -2404,6 +2636,7 @@ def _run_export(pid: str):
             tones[aid] = hdr_to_sdr(source_transfer(src))
             m = json.loads(r['media_json'] or '{}')
             has_audios[aid] = bool(m.get('has_audio', True))
+            mirror_map[aid] = bool(r['mirror_fix']) if 'mirror_fix' in r.keys() else True
             dur_map[aid] = int(r['duration_ms'] or 0)
 
         first_row = arows[aids[0]]
@@ -2504,16 +2737,24 @@ def _run_export(pid: str):
                 zoom = float(clip.get('zoom') or 1.0)
                 d_wins = (clip.get('detail_windows') or []) if opts.get('detail_zoom_enabled', True) else []
 
+                is_mirrored = bool(mirror_map.get(aid, True))
                 vf_parts = []
                 if tone:
                     vf_parts.append(tone.rstrip(','))
+                if is_mirrored:
+                    # 仅对原始画面做水平翻正（位于推镜、字幕与 LOOK/DETAIL 叠加之前，保证所有文字正向）
+                    vf_parts.append('hflip')
 
                 if d_wins:
+                    eff_wins = [
+                        dict(dw, fx=round(1.0 - float(dw.get('fx') or 0.50), 4))
+                        for dw in d_wins
+                    ] if is_mirrored else d_wins
                     _update_export(
                         pid, 'running', pct,
                         f'渲染细节丝滑推镜 {idx + 1}/{len(clips)}（{d_wins[0]["label"]} · {d_wins[0]["zoom"]:.2f}x）',
                     )
-                    vf_parts.extend(_build_detail_zoompan_vf(width, height, fps, zoom, d_wins))
+                    vf_parts.extend(_build_detail_zoompan_vf(width, height, fps, zoom, eff_wins))
                 else:
                     sw = int(round(width * zoom))
                     sh = int(round(height * zoom))
@@ -2523,7 +2764,7 @@ def _run_export(pid: str):
                         sh += 1
                     vf_parts.append(f'scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos')
                     vf_parts.append(f'crop={width}:{height}:(iw-{width})/2:(ih-{height})*0.28')
-                    vf_parts.append(f'setsar=1,fps={fps},format=yuv420p')
+                    vf_parts.append(f'fps={fps},setpts=PTS-STARTPTS,setsar=1,format=yuv420p')
 
                 vf_parts.append('tpad=stop_mode=clone:stop_duration=1.50')
 
@@ -2640,7 +2881,7 @@ def _run_export(pid: str):
                 bgm_fade_in_d = 0.45 if intro_ms > 0 else 0.55
                 bed = (
                     f'[1:a]atrim=0:{exact_s + 0.5:.4f},asetpts=N/SR/TB,'
-                    f'loudnorm=I=-21.5:TP=-2.5:LRA=11,'
+                    f'loudnorm=I=-17.5:TP=-2.0:LRA=9,'
                     f'aresample={voice.SAMPLE_RATE},aformat=channel_layouts=stereo,asetpts=N/SR/TB,'
                     f'afade=t=in:st=0:d={bgm_fade_in_d:.4f}:curve=esin,'
                     f'{bgm_delay}'
@@ -2652,7 +2893,7 @@ def _run_export(pid: str):
                     f'aresample={voice.SAMPLE_RATE},aformat=channel_layouts=stereo,asetpts=N/SR/TB,'
                     f'apad=whole_dur={exact_s:.6f},atrim=0:{exact_s:.6f},asetpts=N/SR/TB'
                 )
-                duck = 'sidechaincompress=threshold=0.09:ratio=1.45:attack=45:release=450:knee=6'
+                duck = 'sidechaincompress=threshold=0.11:ratio=1.28:attack=50:release=420:knee=6'
                 graph = (
                     f'{bed};{voice_chain},asplit=2[v][key];'
                     f'[mlow][key]{duck}[duck];'
@@ -2718,23 +2959,13 @@ def _run_export(pid: str):
                 total_frames = max(1, round(exact_s * fps))
 
                 def _cover_overlay_graph(base_label: str) -> str:
-                    if total_frames >= 90:
-                        hold_s, slide_s = 0.45, 0.35
-                        cframes = int(round((hold_s + slide_s) * fps))
-                        u = f'clip((t-{hold_s:.3f})/{slide_s:.3f},0,1)'
-                        y_expr = f'-{height}*(({u})*({u})*(3-2*({u})))'
-                        return (
-                            f'[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,'
-                            f'crop={width}:{height},setsar=1,format=yuv420p,'
-                            f'loop=loop={cframes - 1}:size=1:start=0,setpts=N/{fps}/TB[cov];'
-                            f'[{base_label}][cov]overlay=x=0:y=\'{y_expr}\':eof_action=pass:shortest=0,format=yuv420p[vout]'
-                        )
+                    # Crisp 3-frame (0.10s) instant cover frame for platform thumbnails, cutting straight into live content!
+                    n_cov = max(2, cover_intro_frames or 3)
                     return (
                         f'[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,'
                         f'crop={width}:{height},setsar=1,format=yuv420p[cov];'
-                        f'[{base_label}][cov]overlay=0:0:enable=\'lt(n,3)\',format=yuv420p[vout]'
+                        f'[{base_label}][cov]overlay=0:0:enable=\'lt(n,{n_cov})\',format=yuv420p[vout]'
                     )
-
                 styled = work / 'styled.mp4'
                 if has_ass and cover_img is not None:
                     fgraph = f"[0:v]{subtitle_filter('captions.ass')}[sub];" + _cover_overlay_graph('sub')
@@ -2782,9 +3013,55 @@ def _run_export(pid: str):
                     )
                 current = styled
 
+            speed = _clamp_playback_speed(opts.get('playback_speed', 1.0))
+            if abs(speed - 1.0) >= 0.005:
+                _update_export(pid, 'running', 96, f'按 {speed:g}× 倍速生成最新版成片（保音调音画同步）…')
+                speeded = work / 'speeded.mp4'
+                atempo_af = f'{_atempo_chain(speed)},aresample=48000,aformat=channel_layouts=stereo'
+                if cover_img is not None:
+                    n_cov = max(2, cover_intro_frames or 3)
+                    sp_graph = (
+                        f'[0:v]setpts=PTS/{speed:.4f},fps={fps},format=yuv420p[sv];'
+                        f'[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,'
+                        f'crop={width}:{height},setsar=1,format=yuv420p[cov];'
+                        f"[sv][cov]overlay=0:0:enable='lt(n,{n_cov})',format=yuv420p[vout]"
+                    )
+                    media.run(
+                        [
+                            media.binary('ffmpeg'), '-nostdin', '-v', 'error', '-y',
+                            '-i', current.name, '-i', cover_img.name,
+                            '-filter_complex', sp_graph,
+                            '-map', '[vout]', '-map', '0:a:0?',
+                            '-af', atempo_af,
+                            '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
+                            '-r', str(fps), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+                            '-video_track_timescale', '30000', '-movflags', '+faststart', speeded.name,
+                        ],
+                        7200,
+                        cwd=str(work),
+                    )
+                else:
+                    media.run(
+                        [
+                            media.binary('ffmpeg'), '-nostdin', '-v', 'error', '-y',
+                            '-i', current.name,
+                            '-map', '0:v:0', '-map', '0:a:0?',
+                            '-vf', f'setpts=PTS/{speed:.4f},fps={fps},format=yuv420p',
+                            '-af', atempo_af,
+                            '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
+                            '-r', str(fps), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+                            '-video_track_timescale', '30000', '-movflags', '+faststart', speeded.name,
+                        ],
+                        7200,
+                        cwd=str(work),
+                    )
+                current = speeded
+
             shutil.copy2(current, final_out)
             size = final_out.stat().st_size
             tags_done = []
+            if abs(speed - 1.0) >= 0.005:
+                tags_done.append(f'{speed:g}×倍速')
             if len(aids) > 1:
                 tags_done.append(f'{len(aids)}段拼接')
             if opts.get('micro_zoom', True):
@@ -2801,7 +3078,8 @@ def _run_export(pid: str):
                 tags_done.append('轻奢BGM')
             if cover_img is not None:
                 tags_done.append('首帧封面')
-            note = f"导出完成（{' + '.join(tags_done) or '原声精剪'} · {stats['output_duration_ms']/1000:.1f}s）"
+            final_dur_s = (stats['output_duration_ms'] / 1000.0) / speed
+            note = f"导出完成（{' + '.join(tags_done) or '原声精剪'} · {final_dur_s:.1f}s）"
             _update_export(pid, 'done', 100, note, export_file=out_name, size=size)
     except Exception as exc:
         _update_export(pid, 'failed', 0, '导出失败', error=str(exc)[-260:])
@@ -2925,6 +3203,32 @@ def _build_catalog_payload() -> dict:
         'bgm_tracks': list_bgm_tracks(),
         'subtitle_fonts': sub_style_mod.FONTS,
     }
+def redetect_project_details(pid: str) -> dict:
+    """Re-run multimodal (semantic + visual) detail showcase detection on an existing project."""
+    with closing(connect()) as db:
+        prow = db.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone()
+        if not prow:
+            raise LookupError('项目不存在')
+        segs = json.loads(prow['segments_json'] or '[]')
+        opts = _normalize_options(json.loads(prow['options_json'] or '{}'))
+        amap = {r['id']: r for r in db.execute('SELECT * FROM assets').fetchall()}
+        proj_aids = json.loads(prow['asset_ids_json'] or '[]')
+        if not proj_aids and prow['asset_id']:
+            proj_aids = [prow['asset_id']]
+        if not proj_aids:
+            proj_aids = list(dict.fromkeys(str(s.get('asset_id') or '') for s in segs if s.get('asset_id')))
+    _auto_detect_detail_segments(segs, force=True)
+    a_durs = {aid: int(amap[aid]['duration_ms']) for aid in proj_aids if aid in amap}
+    stats = compute_timeline_and_stats(segs, opts, a_durs)
+    with closing(connect()) as db:
+        db.execute(
+            'UPDATE projects SET segments_json=?, stats_json=?, updated_at=? WHERE id=?',
+            (dumps(segs), dumps(stats), now(), pid),
+        )
+        db.commit()
+    return get_project_dict(pid)
+
+
 def start_export(pid: str):
     with closing(connect()) as db:
         prow = db.execute('SELECT id, export_status FROM projects WHERE id=?', (pid,)).fetchone()
@@ -3024,8 +3328,11 @@ def handle(handler, method: str, llm):
                         raise LookupError('导出文件不存在')
                     st_label = _safe_label(prow['store'] or '门店', 12)
                     dt_label = _safe_label(prow['shoot_date'] or '', 12)
+                    p_opts = _normalize_options(json.loads(prow['options_json'] or '{}'))
+                    sp = float(p_opts.get('playback_speed') or 1.0)
+                    sp_label = f'{sp:g}x' if abs(sp - 1.0) >= 0.005 else ''
                     stamp = _cn_stamp(prow['updated_at'] or prow['created_at'])
-                    clean_name = '_'.join(x for x in ('博主讲解', st_label, dt_label, stamp) if x) + '.mp4'
+                    clean_name = '_'.join(x for x in ('博主讲解', st_label, dt_label, sp_label, stamp) if x) + '.mp4'
                     serve_file(handler, f, download=(sub == 'download'), filename=clean_name)
                     return True
                 if len(parts) == 3 and sub == 'cover':
@@ -3047,6 +3354,16 @@ def handle(handler, method: str, llm):
                     with tempfile.TemporaryDirectory(prefix='blogger-jy-', dir=ROOT) as work:
                         archive = export_jianying_zip(pid, Path(work))
                         serve_file(handler, archive, download=True, filename=archive.name)
+                    return True
+                if len(parts) == 3 and sub == 'jianying-drafts':
+                    handler.send_data(JIANYING_JOBS.list(pid))
+                    return True
+                if len(parts) == 4 and sub == 'jianying-drafts':
+                    handler.send_data(JIANYING_JOBS.get(pid, parts[3]))
+                    return True
+                if len(parts) == 5 and sub == 'jianying-drafts' and parts[4] == 'download':
+                    archive = JIANYING_JOBS.download(pid, parts[3])
+                    serve_file(handler, archive, download=True, filename=archive.name)
                     return True
 
             handler.send_data({'error': '未找到接口'}, 404)
@@ -3202,6 +3519,12 @@ def handle(handler, method: str, llm):
                 handler.send_data(proj)
                 return True
 
+            if action.startswith('assets/'):
+                aparts = action.split('/')
+                if len(aparts) == 3 and aparts[2] == 'mirror':
+                    handler.send_data(set_asset_mirror(aparts[1], bool(body.get('mirror_fix', True))))
+                    return True
+
             if action.startswith('projects/'):
                 parts = action.split('/')
                 pid = parts[1]
@@ -3226,8 +3549,17 @@ def handle(handler, method: str, llm):
                 if sub == 'cover-suggest':
                     handler.send_data(COVERS.suggest_copy(pid, llm=llm))
                     return True
+                if sub == 'redetect-details':
+                    handler.send_data(redetect_project_details(pid))
+                    return True
+                if sub == 'mirror':
+                    handler.send_data(set_project_mirror(pid, bool(body.get('mirror_fix', True))))
+                    return True
                 if sub == 'export':
                     handler.send_data(start_export(pid))
+                    return True
+                if sub == 'jianying-drafts':
+                    handler.send_data(JIANYING_JOBS.start(pid, body), 202)
                     return True
                 if sub == 'delete':
                     with closing(connect()) as db:

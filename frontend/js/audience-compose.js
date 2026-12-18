@@ -4,6 +4,8 @@
   const previous=UI.commonFields;
   let options;
   const refCache=new Map();
+  const learningAccounts=new Set();
+  let lastPresetKey=null;
   UI.commonFields={
     prepare(data){
       previous.prepare(data);options=data;
@@ -171,51 +173,246 @@
       renderReferenceCard();
       function renderStylePreset(parent){
         const presets=data.style_presets||[];
-        if(!presets.length)return;
-        const current=config.style_preset||data.default_style_preset||presets[0].key;
+        const accounts=data.benchmark_style_accounts||[];
+        if(!presets.length&&!accounts.length)return;
+        const defaultPreset=data.default_style_preset||(presets[0]?.key||'canshan_t12_fusion');
+        const current=config.style_preset||defaultPreset;
         if(!config.style_preset)config.style_preset=current;
+        if(current!=='account_custom')lastPresetKey=current;
+        const isAccountMode=current==='account_custom';
+        const selectedIds=Array.isArray(config.style_account_ids)?config.style_account_ids.filter(Boolean):[];
+
         const box=el('div',null,'style-preset-box');
         const head=el('div',null,'style-preset-head');
-        const label=el('label','对标文案风格');label.htmlFor='style-preset-select';
-        const select=el('select',null,'style-preset-select');select.id='style-preset-select';
-        for(const item of presets){
-          const opt=document.createElement('option');
-          opt.value=item.key;opt.textContent=item.label;
-          if(item.key===current)opt.selected=true;
-          select.append(opt);
-        }
-        const active=presets.find(item=>item.key===current)||presets[0];
-        const desc=el('p',active?.description||'','style-preset-desc');
-        select.onchange=()=>{
-          config.style_preset=select.value;
+        const label=el('label','对标文案风格');
+        if(!isAccountMode)label.htmlFor='style-preset-select';
+
+        const modeTabs=el('div',null,'style-mode-tabs');
+        const btnPreset=el('button','推荐预设','style-mode-btn'+(isAccountMode?'':' active'));
+        btnPreset.type='button';
+        const btnAccounts=el('button','自选对标账号','style-mode-btn'+(isAccountMode?' active':''));
+        btnAccounts.type='button';
+        btnPreset.onclick=()=>{
+          if(!isAccountMode)return;
+          config.style_preset=lastPresetKey||defaultPreset;
+          config.style_account_ids=[];
           changed();
         };
-        head.append(label,select);
-        box.append(head,desc);
+        btnAccounts.onclick=()=>{
+          if(isAccountMode)return;
+          config.style_preset='account_custom';
+          if(!Array.isArray(config.style_account_ids)||!config.style_account_ids.length){
+            const first=accounts.find(a=>a.can_learn);
+            config.style_account_ids=first?[first.account_id]:[];
+          }
+          changed();
+        };
+        modeTabs.append(btnPreset,btnAccounts);
+        head.append(label,modeTabs);
+        box.append(head);
+
+        if(!isAccountMode){
+          const select=el('select',null,'style-preset-select style-preset-select-full');
+          select.id='style-preset-select';
+          for(const item of presets){
+            const opt=document.createElement('option');
+            opt.value=item.key;opt.textContent=item.label;
+            if(item.key===current)opt.selected=true;
+            select.append(opt);
+          }
+          const active=presets.find(item=>item.key===current)||presets[0];
+          const desc=el('p',active?.description||'','style-preset-desc');
+          select.onchange=()=>{
+            config.style_preset=select.value;
+            config.style_account_ids=[];
+            lastPresetKey=select.value;
+            changed();
+          };
+          box.append(select,desc);
+          parent.append(box);
+          return;
+        }
+
+        // Custom benchmark account selection + style learning panel
+        const selectedAccounts=selectedIds.map(id=>accounts.find(a=>a.account_id===id)).filter(Boolean);
+        const toolbar=el('div',null,'style-acct-toolbar');
+        const summaryText=!selectedAccounts.length
+          ?'请选择 1 个账号学习其风格，或勾选 2～4 个账号融合'
+          :selectedAccounts.length===1
+            ?`当前学习单账号风格：${selectedAccounts[0].display_name}`
+            :`已选 ${selectedAccounts.length} 个账号融合：${selectedAccounts.map(a=>a.display_name).join(' × ')}`;
+        const summaryEl=el('span',summaryText,'style-acct-summary');
+        const refreshBtn=el('button','刷新账号','text-button style-acct-refresh');
+        refreshBtn.type='button';
+        refreshBtn.onclick=async()=>{
+          refreshBtn.disabled=true;
+          refreshBtn.textContent='刷新中…';
+          try{
+            const res=await UI.request('/api/creative/style-accounts',{cache:'no-store'});
+            if(Array.isArray(res?.items)){
+              data.benchmark_style_accounts=res.items;
+              if(options)options.benchmark_style_accounts=res.items;
+            }
+          }catch(err){
+            UI.toast(err?.message||'刷新对标账号失败',true);
+          }finally{
+            UI.commonFields.render(config,data,change);
+          }
+        };
+        toolbar.append(summaryEl,refreshBtn);
+        box.append(toolbar);
+
+        if(!accounts.length){
+          box.append(el('p','暂无对标账号，请先在左侧「对标账号」添加并转写口播文案。','style-preset-desc'));
+          parent.append(box);
+          return;
+        }
+
+        const list=el('div',null,'style-acct-list');
+        for(const acc of accounts){
+          const checked=selectedIds.includes(acc.account_id);
+          const busy=learningAccounts.has(acc.account_id);
+          const row=el('div',null,'style-acct-item'+(checked?' selected':'')+(acc.can_learn?'':' disabled'));
+
+          const left=el('label',null,'style-acct-main');
+          const chk=document.createElement('input');
+          chk.type='checkbox';
+          chk.checked=checked;
+          chk.disabled=!acc.can_learn;
+          chk.onchange=()=>{
+            const next=selectedIds.filter(id=>id!==acc.account_id);
+            if(chk.checked){
+              if(next.length>=4){
+                chk.checked=false;
+                UI.toast('最多同时融合 4 个对标账号风格');
+                return;
+              }
+              next.push(acc.account_id);
+            }
+            config.style_preset='account_custom';
+            config.style_account_ids=next;
+            changed();
+          };
+
+          const info=el('div',null,'style-acct-info');
+          const titleRow=el('div',null,'style-acct-title-row');
+          titleRow.append(el('span',acc.display_name,'style-acct-name'));
+          if(acc.platform_label)titleRow.append(el('span',acc.platform_label,'style-acct-chip'));
+          titleRow.append(el('span',acc.transcript_count>0?`${acc.transcript_count}条口播`:'暂无口播','style-acct-count'));
+          if(acc.learned&&acc.stale){
+            titleRow.append(el('span','有新文案','style-acct-status stale'));
+          }else if(acc.learned){
+            titleRow.append(el('span','已学习','style-acct-status ready'));
+          }else if(acc.can_learn){
+            titleRow.append(el('span','待学习','style-acct-status pending'));
+          }
+          info.append(titleRow);
+          if(acc.profile?.tagline){
+            info.append(el('div',acc.profile.tagline,'style-acct-tagline'));
+          }else if(acc.group_name){
+            info.append(el('div',`分组：${acc.group_name} · ${acc.can_learn?'可点击右侧学习或生成时自动学习':'请先在口播文案中转写'}`,'style-acct-tagline muted'));
+          }
+          left.append(chk,info);
+          row.append(left);
+
+          if(acc.can_learn){
+            const learnBtn=el('button',busy?'学习中…':(acc.learned?(acc.stale?'更新':'重学'):'学习'),'style-acct-learn-btn'+(acc.learned?' learned':''));
+            learnBtn.type='button';
+            learnBtn.disabled=busy;
+            learnBtn.onclick=async(ev)=>{
+              ev.preventDefault();ev.stopPropagation();
+              if(learningAccounts.has(acc.account_id))return;
+              learningAccounts.add(acc.account_id);
+              UI.commonFields.render(config,data,change);
+              try{
+                const res=await UI.request('/api/creative/style-accounts/'+encodeURIComponent(acc.account_id)+'/learn',{method:'POST',body:{force:Boolean(acc.learned)}});
+                if(res?.item){
+                  const idx=(data.benchmark_style_accounts||[]).findIndex(x=>x.account_id===acc.account_id);
+                  if(idx>=0)data.benchmark_style_accounts[idx]=res.item;
+                  if(options&&Array.isArray(options.benchmark_style_accounts)){
+                    const oi=options.benchmark_style_accounts.findIndex(x=>x.account_id===acc.account_id);
+                    if(oi>=0)options.benchmark_style_accounts[oi]=res.item;
+                  }
+                  UI.toast(`已完成「${acc.display_name}」文案风格学习`);
+                }
+              }catch(err){
+                UI.toast(err?.message||'风格学习失败，请稍后重试',true);
+              }finally{
+                learningAccounts.delete(acc.account_id);
+                UI.commonFields.render(config,data,change);
+              }
+            };
+            row.append(learnBtn);
+          }
+          list.append(row);
+        }
+        box.append(list);
+
+        const learnedSelected=selectedAccounts.filter(a=>a.learned&&a.profile);
+        const unlearnedSelected=selectedAccounts.filter(a=>!a.learned&&a.can_learn);
+        if(unlearnedSelected.length){
+          box.append(el('p',`提示：「${unlearnedSelected.map(a=>a.display_name).join('、')}」尚未提前学习，点击「生成文案」时系统会自动学习其口播风格；也可点击右侧「学习」提前查看风格特征。`,'style-preset-desc'));
+        }
+        if(learnedSelected.length){
+          const det=document.createElement('details');
+          det.className='style-learned-preview';
+          det.append(el('summary',`查看已学风格特征（${learnedSelected.map(a=>a.display_name).join(' × ')}）`));
+          const body=el('div',null,'style-learned-body');
+          for(const acc of learnedSelected){
+            const p=acc.profile;
+            const block=el('div',null,'style-learned-card');
+            block.append(el('div',`${acc.display_name} · ${p.tagline||''}`,'style-learned-title'));
+            const items=[
+              ['人设口吻',p.persona],
+              ['开头钩子',(p.opening_hooks||[]).join('；')],
+              ['叙事骨架',(p.structure_steps||[]).join(' → ')],
+              ['句式节奏',p.rhythm_traits],
+              ['收口方式',p.closing_style],
+            ];
+            for(const [k,v] of items){
+              if(!v)continue;
+              const line=el('div',null,'style-learned-row');
+              line.append(el('b',k+'：'),document.createTextNode(v));
+              block.append(line);
+            }
+            body.append(block);
+          }
+          det.append(body);
+          box.append(det);
+        }
+        box.append(el('p','所有自选账号风格均自动保留门店通用红线（不写具体金额数字、分店名、账号原名、水洗词及具体款式画面）。','style-preset-desc style-preset-footnote'));
         parent.append(box);
       }
       if(data.material_schema){
-        document.querySelector('#brief-focus h2').textContent='文案表达';
+        document.querySelector('#brief-focus h2').textContent='对标文案风格';
         renderStylePreset(focusRoot);
         const groups=data.field_groups||[...new Map(selectable.map(f=>[f.group_key,{key:f.group_key,name:f.group}])).values()];
+        let extraSelectedCount=0;
         for(const group of groups){
           const fields=selectable.filter(f=>f.group_key===group.key);
           if(!fields.length)continue;
           const isContent=fields.some(f=>f.uses.includes('recall')&&(f.policy?.match_group||f.match_group)!=='expression');
           const isExpression=fields.every(f=>(f.policy?.match_group||f.match_group)==='expression');
-          const parent=isContent?root:isExpression?focusRoot:extraRoot;
-          const alwaysVisible=['optional','clothing'].includes(group.key);
-          const section=el(isContent||isExpression||alwaysVisible?'section':'details',null,'audience-condition-group');
-          if(section.tagName==='DETAILS'){
-            section.dataset.section=group.key;
-            section.open=opened[group.key]??fields.some(f=>config.directions[f.key]?.length);
-            section.append(el('summary',group.name));
+          const parent=isContent?root:extraRoot;
+          const section=el('section',null,'audience-condition-group');
+          if(!isContent){
+            const title=isExpression?(group.name||'文案表达细项'):group.name;
+            if(title)section.append(el('h3',title,'audience-condition-title'));
+            for(const field of fields){
+              if(field.key==='content_type'){
+                if(config.content_type)extraSelectedCount+=1;
+              }else if((config.directions[field.key]||[]).length){
+                extraSelectedCount+=config.directions[field.key].length;
+              }
+            }
           }
-          if(alwaysVisible&&!isContent&&!isExpression)section.append(el('h3',group.name,'audience-condition-title'));
           const grid=el('div',null,'audience-profile-fields');
           for(const field of fields)fieldButton(field,grid);
-          
           section.append(grid);parent.append(section);
+        }
+        const supSummary=document.querySelector('#brief-supplements > summary');
+        if(supSummary){
+          supSummary.textContent=extraSelectedCount>0?`更多条件 · 已选 ${extraSelectedCount} 项`:'更多条件（故事补充 / 服饰相关 / 文案表达）';
         }
         document.querySelector('#brief-product .brief-materials-head').prepend(duration);
         /* reference_source_id is now rendered visibly in #reference-source-card */

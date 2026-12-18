@@ -144,8 +144,8 @@ async function deleteMaterials(items, onDeleted) {
   const list = (items || []).filter(Boolean);
   if (!list.length) return;
   const prompt = list.length === 1
-    ? `确定从整合素材库中删除「${list[0].name}」吗？\n删除后将不再参与后续素材整合，且会清除关联配对记录（不影响原始文件与生产素材库）。`
-    : `确定从整合素材库中批量删除已选的 ${list.length} 条视频素材吗？\n删除后将不再参与后续素材整合，且会清除关联配对记录（不影响原始文件与生产素材库）。`;
+    ? `确定从整合素材库中删除「${list[0].name}」吗？\n删除后将不再参与后续整合模式，且会清除关联配对记录（不影响原始文件与剧情素材库）。`
+    : `确定从整合素材库中批量删除已选的 ${list.length} 条视频素材吗？\n删除后将不再参与后续整合模式，且会清除关联配对记录（不影响原始文件与剧情素材库）。`;
   if (!confirm(prompt)) return;
   try {
     if (list.length === 1) {
@@ -275,7 +275,7 @@ async function play(item) {
   row2.append(startInput.wrap, endInput.wrap);
   form.append(stageSel.wrap, row2, pickRow, garmentField.wrap, summaryField.wrap);
 
-  const prodLink = E('a', '在生产素材库中查看原素材');
+  const prodLink = E('a', '在剧情素材库中查看原素材');
   prodLink.href = '/production-assets?asset_id=' + encodeURIComponent(item.id);
   prodLink.style.fontSize = '12px';
   form.append(prodLink);
@@ -701,7 +701,13 @@ function setMlUpBusy(busy) {
   }
 }
 
-async function finishMaterialUploadBatch(uploadedIds, lastStoreId, autoUnderstand, summaryMsg, hasError) {
+async function finishMaterialUploadBatch(uploadedIds, lastStoreId, autoUnderstand, summaryMsg, hasError, opts = {}) {
+  const storeIds = [...new Set((opts.storeIds || (lastStoreId ? [lastStoreId] : [])).filter(Boolean))];
+  if (opts.rebuildPairs && storeIds.length) {
+    for (const sid of storeIds) {
+      try { await UI.request(api + 'materials/pairs/rebuild', { method: 'POST', body: { store_id: sid } }); } catch {}
+    }
+  }
   if (lastStoreId && lastStoreId !== state.store) {
     state.store = lastStoreId;
   }
@@ -714,7 +720,12 @@ async function finishMaterialUploadBatch(uploadedIds, lastStoreId, autoUnderstan
     try {
       await UI.request(api + 'materials/understand', {
         method: 'POST',
-        body: { asset_ids: [...new Set(uploadedIds)], store_id: state.store, only_missing: false, allow_vlm: true },
+        body: {
+          asset_ids: [...new Set(uploadedIds)],
+          store_id: storeIds.length === 1 ? storeIds[0] : '',
+          only_missing: opts.onlyMissing !== undefined ? !!opts.onlyMissing : false,
+          allow_vlm: true,
+        },
       });
       pollUnderstanding();
     } catch {}
@@ -811,16 +822,33 @@ async function doMlUploadMatrix() {
 async function doMlUploadFolder() {
   const input = $('ml-up-folder');
   const raw = [...input.files].filter(f => /\.(mp4|mov|m4v|mkv|webm)$/i.test(f.name));
-  const files = raw.filter(f => {
+  const nonExample = raw.filter(f => {
     const rp = (f.webkitRelativePath || '').replace(/\\/g, '/');
     return !rp.split('/').some(p => /^示例|^example|^\./i.test(p.trim()));
   });
-  if (!files.length) { setMlUpProgress('未找到可导入的视频文件（示例空目录会自动忽略）', true); return; }
+  if (!nonExample.length) { setMlUpProgress('未找到可导入的视频文件（示例空目录会自动忽略）', true); return; }
+  // 同目录同大小重复副本（如 xxx(1).mov 与 xxx.mov）上传前直接去重，避免浪费带宽
+  const sorted = [...nonExample].sort((a, b) => {
+    const aCopy = /\(\d+\)\.[^.]+$/.test(a.name) ? 1 : 0;
+    const bCopy = /\(\d+\)\.[^.]+$/.test(b.name) ? 1 : 0;
+    return aCopy - bCopy || a.name.localeCompare(b.name);
+  });
+  const seenDirSize = new Set();
+  const files = [];
+  let localDupSkipped = 0;
+  for (const f of sorted) {
+    const rp = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+    const dir = rp.includes('/') ? rp.slice(0, rp.lastIndexOf('/')) : '';
+    const key = `${dir}::${f.size}`;
+    if (seenDirSize.has(key)) { localDupSkipped++; continue; }
+    seenDirSize.add(key);
+    files.push(f);
+  }
   const autoU = $('ml-up-folder-auto-u').checked;
   const knownStoreNames = getKnownStores().map(s => s.name);
   setMlUpBusy(true);
-  const uploadedIds = [], errs = [];
-  let done = 0, skipped = 0, lastStoreId = '';
+  const uploadedIds = [], errs = [], touchedStores = new Set();
+  let done = 0, serverDup = 0, skipped = 0, pendingStage = 0, lastStoreId = '';
   try {
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
@@ -829,27 +857,40 @@ async function doMlUploadFolder() {
       const si = parts.findIndex(p => knownStoreNames.includes(p));
       if (si >= 0) rel = parts.slice(si).join('/');
       setMlUpProgress(`正在导入 (${i + 1}/${files.length})：${rel} …`);
-      const res = await fetch(`${api}materials/upload?store_id=${encodeURIComponent(state.store)}&path=${encodeURIComponent(rel)}`, {
+      const res = await fetch(`${api}materials/upload?skip_rebuild=1&store_id=${encodeURIComponent(state.store)}&path=${encodeURIComponent(rel)}`, {
         method: 'POST', body: f,
       });
-      const data = await res.json();
+      const txt = await res.text();
+      let data = {};
+      try { data = JSON.parse(txt); } catch {}
       if (res.ok) {
         if (data.skipped) skipped++;
         else {
           done++;
+          if (data.duplicate) serverDup++;
+          if (data.stage_pending) pendingStage++;
           if (data.asset_id) uploadedIds.push(data.asset_id);
-          if (data.store_id) lastStoreId = data.store_id;
+          if (data.store_id) { lastStoreId = data.store_id; touchedStores.add(data.store_id); }
         }
       } else {
-        errs.push(`${f.name}：${data.error || '导入失败'}`);
+        errs.push(`${f.name}：${data.error || ('导入失败 HTTP ' + res.status)}`);
       }
     }
     input.value = '';
+    const notes = [];
+    if (serverDup) notes.push(`复用已有素材更新目录 ${serverDup} 条`);
+    if (localDupSkipped) notes.push(`本地跳过重复副本 ${localDupSkipped} 条`);
+    if (skipped) notes.push(`跳过示例目录 ${skipped} 条`);
+    if (pendingStage) notes.push(`待 AI 识别阶段 ${pendingStage} 条`);
     const msg = `文件夹导入完成：成功 ${done} 条` +
-      (skipped ? `（跳过示例目录 ${skipped} 条）` : '') +
-      (autoU && uploadedIds.length ? '，已启动自动视觉理解与同款配对。' : '。') +
-      (errs.length ? ' 失败：' + errs.join('；') : '');
-    await finishMaterialUploadBatch(uploadedIds, lastStoreId, autoU, msg, errs.length > 0 && done === 0);
+      (notes.length ? `（${notes.join('，')}）` : '') +
+      (autoU && uploadedIds.length ? '，已启动缺失素材视觉理解与同款配对。' : '。') +
+      (errs.length ? ' 失败：' + errs.slice(0, 5).join('；') + (errs.length > 5 ? ` 等 ${errs.length} 条` : '') : '');
+    await finishMaterialUploadBatch(uploadedIds, lastStoreId, autoU, msg, errs.length > 0 && done === 0, {
+      onlyMissing: true,
+      rebuildPairs: true,
+      storeIds: [...touchedStores],
+    });
   } catch (e) {
     setMlUpProgress(e.message, true);
   } finally {

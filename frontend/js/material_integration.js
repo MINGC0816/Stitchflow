@@ -1,8 +1,8 @@
-/* 素材整合：第一视角素材按配货 → 整理叠衣 → 打包重排，保留原声。 */
+/* 整合模式：第一视角素材按配货 → 整理叠衣 → 打包重排，保留原声。 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id), E = UI.el, api = '/api/material-integration';
-UI.setNav('/material-integration', '素材整合');
+UI.setNav('/material-integration', '整合模式');
 const captionTrack = $('mi-player').addTextTrack('captions', '原声字幕', 'zh');
 captionTrack.mode = 'hidden';
 let captionsVisible = true;
@@ -308,7 +308,18 @@ function drawPlan() {
   drawTracks();
   state.active = -1; setupPlayer(); select(0, false);
   $('mi-speed').value = plan.speed === null ? '' : String(plan.speed || 1);
-  $('mi-jianying').href = api + '/plans/' + plan.id + '/jianying';
+  $('mi-jianying').onclick = () => {
+    if (!state.plan || state.plan.can_edit === false) return;
+    if (window.JianyingBridge) {
+      window.JianyingBridge.open({
+        baseUrl: api + '/plans/' + encodeURIComponent(state.plan.id),
+        title: '整合模式',
+        description: '导出为剪映多轨草稿：每个配货/整理/打包镜头均为独立可剪辑视频片段（保留现场原声与倍速），原声字幕为独立可改文本轨，同素材自动去重，不影响现有成片。',
+      });
+    } else {
+      window.open(api + '/plans/' + state.plan.id + '/jianying', '_blank');
+    }
+  };
   loadCaptions(plan.id);
   const readOnly = plan.can_edit === false;
   $('mi-edit').disabled = readOnly;
@@ -823,7 +834,7 @@ window.addEventListener('beforeunload', event => {
   if (editorDirty()) { event.preventDefault(); event.returnValue = ''; }
 });
 
-/* ---------- 封面与视频创作同款字幕样式 ---------- */
+/* ---------- 封面与剧情模式同款字幕样式 ---------- */
 function currentSubStyle() {
   return { ...DEFAULT_SUB_STYLE, ...(state.plan?.subtitle_style || {}) };
 }

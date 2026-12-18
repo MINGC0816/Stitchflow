@@ -8,6 +8,14 @@ WASH_BANNED_RE = re.compile(
     r'水洗|机洗|手洗|下水洗|下水|耐洗|洗衣机|洗过.{0,4}(?:次|回|遍)|洗几(?:次|回|遍)|洗两(?:次|回|遍)|洗三(?:次|回|遍)|洗完|洗后|洗不(?:变形|变|坏|缩水|掉色)'
 )
 
+EXACT_PRICE_BANNED_RE = re.compile(
+    r'[¥￥]\s*\d+(?:\.\d+)?'
+    r'|\d+(?:\.\d+)?\s*(?:[-–—~到至]\s*\d+(?:\.\d+)?)?\s*(?:元|块钱|块|w|W)'
+    r'|(?:一两|两三|三四|四五|五六|六七|七八|八九|三五|一二|四六|大几|小几|好几|几)(?:百|千|万)(?:多|来|出头|左右|上下|块钱|块|元|起步)?'
+    r'|(?:[一二两三四五六七八九十](?:百|千|万)(?:[一二两三四五六七八九十](?:十|百)?)?(?:多|来|出头|左右|上下|块钱|块|元|起步)?)(?![搭褶分年万步里米度篇倍天次遍回个件套])'
+    r'|(?:动辄|单件|每件|一共|总价|预算|只要|不到|超过|花|省下|少了|留了|带走.{0,4})\s*(?:上千|过千|破千|上万|过万|几百|几千)'
+)
+
 def clean_style_suggestions(review):
     """Optional advice is saved, never a new format or retry gate."""
     if not isinstance(review,dict):return []
@@ -106,6 +114,9 @@ def quality_problems(review,normalized,initial_content,*,final=True):
     wash_hits = list(dict.fromkeys(m.group(0) for m in WASH_BANNED_RE.finditer(content)))
     if wash_hits:
         add('成稿出现门店不可水洗违禁词「' + '、'.join(wash_hits) + '」（门店女装不可水洗），须删除并替换为久坐不起大皱、穿一整季版型照样挺括不起球等实感表达。')
+    price_hits = list(dict.fromkeys(m.group(0) for m in EXACT_PRICE_BANNED_RE.finditer(content)))
+    if price_hits:
+        add('成稿出现具体价格数字「' + '、'.join(price_hits) + '」，严禁出现具体金额，须改为相对比例对比话术（如“单件比商场便宜一半多”“同等质感不到专柜一半价钱”“专柜买一件的预算在这儿能配齐两三套”）。')
     if final:
         seconds=estimate_speech(content);target=normalized['request']['duration_seconds']
         budget=duration_budget(target)

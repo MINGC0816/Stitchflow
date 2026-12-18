@@ -5,7 +5,7 @@ from app.analysis.audience_schema import SCHEMA_VERSION, source_quality
 from app.analysis.audience_fields import fields_from_groups, person_fields, project_values, aliases_for, seed_groups, meaningful_values
 from app.creation.audience_policy import field_policy
 from app.analysis.audience_compact import project_field, context_evidence, migrate_brief
-from app.creation.style_presets import normalize_style_preset, normalize_store_advantages
+from app.creation.style_presets import ACCOUNT_CUSTOM_PRESET, normalize_style_preset, normalize_style_account_ids, normalize_store_advantages
 
 
 class AudienceCatalog:
@@ -134,7 +134,7 @@ def validate_brief(value,catalog,*,draft=False):
     def canonical(key,label):
         field=fields[key]
         return label if label in field['values'] else field.get('aliases',{}).get(label,label)
-    allowed={'product_description','extra_requirements','duration_seconds','directions','content_type','primary_audience','reference_source_id','style_preset','store_advantages'}
+    allowed={'product_description','extra_requirements','duration_seconds','directions','content_type','primary_audience','reference_source_id','style_preset','style_account_ids','store_advantages'}
     if not isinstance(value,dict) or set(value)-allowed:raise ValueError('创作需求字段不正确。')
     result={}
     for key in ('product_description','extra_requirements'):
@@ -174,6 +174,9 @@ def validate_brief(value,catalog,*,draft=False):
     ref=value.get('reference_source_id')
     if ref is not None and (not isinstance(ref,str) or not 1<=len(ref)<=80):raise ValueError('参考原文标识无效。')
     style_preset=normalize_style_preset(value.get('style_preset'))
+    style_account_ids=normalize_style_account_ids(value.get('style_account_ids')) if style_preset==ACCOUNT_CUSTOM_PRESET else []
+    if style_preset==ACCOUNT_CUSTOM_PRESET and not style_account_ids and not draft:
+        raise ValueError('请至少选择一个要学习的对标账号。')
     store_advantages=normalize_store_advantages(value.get('store_advantages'))
-    result.update(primary_audience=primary,directions=clean,content_type=kind,reference_source_id=ref,style_preset=style_preset,store_advantages=store_advantages)
+    result.update(primary_audience=primary,directions=clean,content_type=kind,reference_source_id=ref,style_preset=style_preset,style_account_ids=style_account_ids,store_advantages=store_advantages)
     return result

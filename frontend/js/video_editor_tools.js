@@ -5,9 +5,10 @@
 const W=global.VideoShotWorkbenchClass;if(!W)return;
 const E=(...a)=>UI.el(...a);
 const button=(text,fn,cls='')=>{const b=E('button',text,cls);b.type='button';b.onclick=fn;return b;};
-const OPS={shot_split:'拆分',shot_roll:'移动切点',shot_delete:'删除镜头',shot_move:'移动镜头',shot_speed:'调整速度',shot_select:'更换画面',shot_option:'更换画面',shot_replace:'更换画面',shot_recommendation:'更换画面',shot_clear:'清空画面',shot_lock:'锁定/解锁',shot_undo:'撤销拆分'};
+const OPS={shot_split:'拆分',shot_roll:'移动切点',shot_resize:'拉动时长',shot_slip:'滑选原片内容',shot_delete:'删除镜头',shot_move:'移动镜头',shot_speed:'调整速度',shot_select:'更换画面',shot_option:'更换画面',shot_replace:'更换画面',shot_recommendation:'更换画面',shot_clear:'清空画面',shot_lock:'锁定/解锁',shot_undo:'撤销拆分'};
 const SPEEDS=[1,1.25,1.5,2];
-const KEYS=[['空格 / K','播放 / 暂停'],['J / L 或 ← / →','上一 / 下一镜头'],['S','在播放位置拆分镜头'],['Delete','删除当前镜头（相邻镜头补位）'],['[ / ]','当前镜头前移 / 后移'],['Ctrl+Z','撤销'],['Ctrl+Shift+Z / Ctrl+Y','重做'],['拖动镜头','调整顺序'],['拖动 ↔','移动切点（立即保存，可撤销）']];
+const KEYS=[['空格 / K','播放 / 暂停'],['J / L 或 ← / →','上一 / 下一镜头'],['S','在播放位置拆分镜头'],['Delete','删除当前镜头（相邻镜头补位）'],['[ / ] 或 ◀ 前移 / 后移 ▶','调整镜头先后顺序'],['Ctrl+Z','撤销'],['Ctrl+Shift+Z / Ctrl+Y','重做'],['拖动镜头中间（左右）','在原片内平移截取区间，改变该镜画面内容（实时预览，可撤销）'],['拖动镜头左右边缘','联动相邻镜头拉长/拉短时长，保持总时长与配音同步（实时预览，可撤销）']];
+const mediaUrl=p=>'/production-media/'+String(p||'').split('/').map(encodeURIComponent).join('/');
 
 const open=W.prototype.open;
 W.prototype.open=async function(){
@@ -73,23 +74,340 @@ W.prototype.shortcut=function(e){
 
 W.prototype.shortcutHelp=function(){const list=E('dl',null,'sw-keys');for(const [k,v] of KEYS)list.append(E('dt',k),E('dd',v));UI.openDrawer('剪辑快捷键',list,[{label:'关闭',primary:true,onclick:UI.closeDrawer}]);};
 
-// Timeline: click seeks to the clicked moment; drag a shot to reorder.
+// Timeline: click seeks to clicked moment; drag shot body left/right to slip source content;
+// drag left/right edges to roll-resize duration with live original-frame preview in the monitor.
+W.prototype.openScrubPreview=function(asset){
+ this.closeScrubPreview();
+ const host=this.node('video');
+ if(!host||!asset)return null;
+ const srcPath=asset.metadata?.preview||asset.path;
+ if(!srcPath)return null;
+ const overlay=E('div',null,'sw-scrub-overlay');
+ const video=document.createElement('video');
+ video.className='sw-scrub-video';
+ video.muted=true;video.playsInline=true;video.preload='auto';
+ video.src=mediaUrl(srcPath);
+ const badge=E('div','原片预览','sw-scrub-badge');
+ overlay.append(video,badge);
+ host.append(overlay);
+ const st={overlay,video,badge,pending:null,durSec:Math.max(0.1,(asset.metadata?.duration_ms||0)/1000)};
+ const flush=()=>{
+  if(st.pending===null||video.readyState<1||video.seeking)return;
+  const target=st.pending;st.pending=null;
+  if(Math.abs((video.currentTime||0)-target)>0.015){
+   try{video.currentTime=target;}catch(_){}
+  }
+ };
+ video.addEventListener('loadedmetadata',()=>{if(Number.isFinite(video.duration)&&video.duration>0)st.durSec=video.duration;flush();});
+ video.addEventListener('seeked',flush);
+ this._scrub=st;
+ return st;
+};
+W.prototype.seekScrubPreview=function(ms,label){
+ const st=this._scrub;if(!st)return;
+ if(label)st.badge.textContent=label;
+ const t=Math.max(0,Math.min(Math.max(0,st.durSec-0.03),ms/1000));
+ st.pending=t;
+ if(st.video.readyState>=1&&!st.video.seeking){
+  st.pending=null;
+  if(Math.abs((st.video.currentTime||0)-t)>0.015){
+   try{st.video.currentTime=t;}catch(_){}
+  }
+ }
+};
+W.prototype.closeScrubPreview=function(){
+ const st=this._scrub;if(!st)return;
+ this._scrub=null;
+ try{st.video.pause();st.video.removeAttribute('src');st.video.load();}catch(_){}
+ st.overlay.remove();
+};
+
+W.prototype.resizeBounds=function(s,excludeAdj){
+ const minDur=Math.min(500,s.duration_ms);
+ if(!s.selection||s.selection.status!=='ready'||!s.selection.asset?.metadata?.duration_ms){
+  return {hasSel:false,minDur,maxDur:Math.max(s.duration_ms,30000),rate:1,minSrc:0,maxSrc:30000,totalSrc:30000};
+ }
+ const sel=s.selection,r=VideoComposition.selectionRate(sel,s.duration_ms);
+ const totalSrc=Math.max(sel.asset.metadata.duration_ms||0,s.source_duration_ms||0,sel.source_end_ms);
+ let minSrc=0,maxSrc=totalSrc;
+ for(const o of this.shots){
+  if(o.id===s.id||(excludeAdj&&o.id===excludeAdj.id)||!o.selection||o.selection.asset_id!==sel.asset_id)continue;
+  const x=o.selection;
+  if(x.source_end_ms<=sel.source_start_ms)minSrc=Math.max(minSrc,x.source_end_ms);
+  else if(x.source_start_ms>=sel.source_end_ms)maxSrc=Math.min(maxSrc,x.source_start_ms);
+ }
+ const availSrc=Math.max(sel.source_end_ms-sel.source_start_ms,maxSrc-minSrc);
+ const maxDur=Math.max(s.duration_ms,Math.floor(availSrc/r));
+ return {hasSel:true,minDur,maxDur,rate:r,minSrc,maxSrc,totalSrc};
+};
+W.prototype.previewResizeSource=function(s,edge,targetDur,bounds){
+ if(!bounds.hasSel)return null;
+ const sel=s.selection,srcLen=Math.max(1,Math.round(targetDur*bounds.rate));
+ if(edge==='right'){
+  let ns=sel.source_start_ms,ne=ns+srcLen;
+  if(ne>bounds.maxSrc){ne=bounds.maxSrc;ns=Math.max(bounds.minSrc,ne-srcLen);}
+  return {ns,ne};
+ }
+ let ne=sel.source_end_ms,ns=ne-srcLen;
+ if(ns<bounds.minSrc){ns=bounds.minSrc;ne=Math.min(bounds.maxSrc,ns+srcLen);}
+ return {ns,ne};
+};
+W.prototype.refreshCardFilm=function(b,asset,ns,ne){
+ const imgs=[...b.querySelectorAll('.sw-track-film img')];
+ if(!imgs.length||!asset)return;
+ const n=imgs.length,span=Math.max(1,ne-ns);
+ for(let j=0;j<n;j++){
+  this.frameImage(imgs[j],asset,ns+span*j/n,ns+span*(j+1)/n);
+ }
+};
+W.prototype.resizeShot=async function(s,edge,durationMs){
+ if(!this.canEdit()||s.locked)return;
+ const prevTotal=this.project.duration_ms;
+ this.selected=s.id;
+ if(await this.edit('shot_resize',{shot_id:s.id,edge,duration_ms:durationMs})){
+  const updated=this.shots.find(x=>x.id===s.id);
+  if(updated){
+   this.selected=updated.id;
+   this.position=Math.min(Math.max(updated.start_ms,this.position),Math.max(updated.start_ms,updated.end_ms-1));
+   this.player?.seek(this.position,{resume:false});
+   const idx=this.shots.indexOf(updated)+1;
+   const syncTxt=this.project.duration_ms===prevTotal?'总时长保持不变':'总时长变为 '+(this.project.duration_ms/1000).toFixed(2)+'s';
+   const srcTxt=updated.selection?`（原片 ${(updated.selection.source_start_ms/1000).toFixed(2)}s–${(updated.selection.source_end_ms/1000).toFixed(2)}s，${syncTxt}，Ctrl+Z 可撤销）`:`（${syncTxt}，Ctrl+Z 可撤销）`;
+   this.say(`镜头 ${String(idx).padStart(2,'0')} 时长已调整为 ${(updated.duration_ms/1000).toFixed(2)}s ${srcTxt}`);
+  }
+  this.drawDetails();this.highlight(this.activeSentence());
+ }
+};
+W.prototype.slipShot=async function(s,sourceStartMs){
+ if(!this.canEdit()||s.locked||!s.selection)return;
+ this.selected=s.id;
+ if(await this.edit('shot_slip',{shot_id:s.id,source_start_ms:sourceStartMs})){
+  const updated=this.shots.find(x=>x.id===s.id);
+  if(updated){
+   this.selected=updated.id;
+   this.position=updated.start_ms;
+   this.player?.seek(this.position,{resume:false});
+   const idx=this.shots.indexOf(updated)+1;
+   this.say(`镜头 ${String(idx).padStart(2,'0')} 原片内容已滑动至 ${(updated.selection.source_start_ms/1000).toFixed(2)}s–${(updated.selection.source_end_ms/1000).toFixed(2)}s（时长不变，Ctrl+Z 可撤销）`);
+  }
+  this.drawDetails();this.highlight(this.activeSentence());
+ }
+};
+W.prototype.startResizeShot=function(e,b,s,edge,baseBounds){
+ if(e.button!==0||s.locked||!this.canEdit())return;
+ e.stopPropagation();e.preventDefault();
+ this.player?.pause();
+ const track=this.node('shot-track'),x0=e.clientX,oldTotal=Math.max(1,this.project.duration_ms);
+ const trackW=Math.max(1,track.getBoundingClientRect().width),msPerPx=oldTotal/trackW;
+ const idx=this.shots.indexOf(s);
+ const adjIdx=edge==='right'?idx+1:idx-1;
+ const adj=(adjIdx>=0&&adjIdx<this.shots.length&&!this.shots[adjIdx].locked)?this.shots[adjIdx]:null;
+ const adjOldDur=adj?adj.duration_ms:0;
+ const adjMinDur=adj?Math.min(500,adjOldDur):0;
+ const adjMaxShrink=adj?Math.max(0,adjOldDur-adjMinDur):0;
+ const adjRate=(adj&&adj.selection)?VideoComposition.selectionRate(adj.selection,adjOldDur):1;
+ const sameAssetAdj=!!(adj&&s.selection&&adj.selection&&adj.selection.asset_id===s.selection.asset_id);
+ // Compute bounds accounting for same-asset shrinkable neighbor (matching backend resize_shot).
+ let bounds=baseBounds;
+ if(sameAssetAdj&&baseBounds.hasSel){
+  const bEx=this.resizeBounds(s,adj);
+  let minSrc=bEx.minSrc,maxSrc=bEx.maxSrc;
+  const asel=adj.selection,sel=s.selection;
+  const shrinkSrc=Math.round(adjMaxShrink*adjRate);
+  if(asel.source_end_ms<=sel.source_start_ms)minSrc=Math.max(minSrc,asel.source_end_ms-shrinkSrc);
+  else if(asel.source_start_ms>=sel.source_end_ms)maxSrc=Math.min(maxSrc,asel.source_start_ms+shrinkSrc);
+  const avail=Math.max(sel.source_end_ms-sel.source_start_ms,maxSrc-minSrc);
+  bounds={...baseBounds,minSrc,maxSrc,maxDur:Math.max(s.duration_ms,Math.floor(avail/baseBounds.rate))};
+ }
+ const adjBounds=adj?this.resizeBounds(adj,sameAssetAdj?s:null):null;
+ const calcRoll=(delta,src)=>{
+  if(!adj)return 0;
+  if(delta>0)return Math.min(delta,adjMaxShrink);
+  if(!adj.selection)return delta;
+  if(!adjBounds||!adjBounds.hasSel)return 0;
+  let aMin=adjBounds.minSrc,aMax=adjBounds.maxSrc;
+  if(sameAssetAdj&&src){
+   if(edge==='right')aMin=Math.max(aMin,src.ne);
+   else aMax=Math.min(aMax,src.ns);
+  }
+  const availGrow=edge==='right'?Math.max(0,adj.selection.source_start_ms-aMin):Math.max(0,aMax-adj.selection.source_end_ms);
+  const maxGrow=adjRate>0?Math.floor(availGrow/adjRate):0;
+  return -Math.min(-delta,maxGrow);
+ };
+
+ const cardEls=[...track.querySelectorAll('[data-shot]')].map(el=>({el,shot:this.shots.find(x=>x.id===el.dataset.shot)})).filter(x=>x.shot);
+ const adjItem=adj?cardEls.find(x=>x.shot.id===adj.id):null;
+ const tip=E('div','','sw-resize-tip');
+ track.append(tip);
+ b.classList.add('is-resizing');
+ if(bounds.hasSel)this.openScrubPreview(s.selection.asset);
+ const handle=e.currentTarget;
+ try{handle.setPointerCapture(e.pointerId);}catch(_){}
+ let targetDur=s.duration_ms,moved=false,lastFilmAt=0;
+ const fmt=ms=>(ms/1000).toFixed(2)+'s';
+ const paint=ev=>{
+  const dx=ev.clientX-x0;
+  if(Math.abs(dx)>=2)moved=true;
+  const rawDelta=Math.round((edge==='right'?dx:-dx)*msPerPx);
+  targetDur=Math.max(bounds.minDur,Math.min(bounds.maxDur,s.duration_ms+rawDelta));
+  const delta=targetDur-s.duration_ms;
+  const hitMax=bounds.hasSel&&targetDur>=bounds.maxDur&&rawDelta>0;
+  const hitMin=targetDur<=bounds.minDur&&rawDelta<0;
+  const src=this.previewResizeSource(s,edge,targetDur,bounds);
+  const rollDelta=calcRoll(delta,src);
+  const rippleDelta=delta-rollDelta;
+
+  if(edge==='right'){
+   b.style.left=(100*s.start_ms/oldTotal)+'%';
+   b.style.width=(100*targetDur/oldTotal)+'%';
+   if(adjItem){
+    adjItem.el.style.left=(100*(adj.start_ms+delta)/oldTotal)+'%';
+    adjItem.el.style.width=(100*(adjOldDur-rollDelta)/oldTotal)+'%';
+   }
+   for(const item of cardEls){
+    const k=this.shots.indexOf(item.shot);
+    if(k>(adj?adjIdx:idx))item.el.style.left=(100*(item.shot.start_ms+rippleDelta)/oldTotal)+'%';
+   }
+  }else{
+   if(adjItem){
+    adjItem.el.style.left=(100*adj.start_ms/oldTotal)+'%';
+    adjItem.el.style.width=(100*(adjOldDur-rollDelta)/oldTotal)+'%';
+   }
+   b.style.left=(100*(s.start_ms-rollDelta)/oldTotal)+'%';
+   b.style.width=(100*targetDur/oldTotal)+'%';
+   for(const item of cardEls){
+    const k=this.shots.indexOf(item.shot);
+    if(k>idx)item.el.style.left=(100*(item.shot.start_ms+rippleDelta)/oldTotal)+'%';
+   }
+  }
+
+  if(src){
+   const previewMs=edge==='left'?src.ns:Math.max(src.ns,src.ne-40);
+   this.seekScrubPreview(previewMs,(edge==='left'?'原片入点 ':'原片出点 ')+fmt(previewMs)+' · 时长 '+fmt(targetDur));
+   const nowT=performance.now();
+   if(moved&&nowT-lastFilmAt>180){lastFilmAt=nowT;this.refreshCardFilm(b,s.selection.asset,src.ns,src.ne);}
+  }
+  const deltaStr=(delta>=0?'+':'')+fmt(delta);
+  const modeStr=rippleDelta===0?'联动相邻（总时长不变）':('总时长'+(rippleDelta>0?'+':'')+fmt(rippleDelta));
+  const srcInfo=src?` · 原片 ${fmt(src.ns)}–${fmt(src.ne)}`:'';
+  const limStr=hitMax?' · 已达原片上限':hitMin?' · 已达最短时长':'';
+  tip.textContent=`${fmt(targetDur)} (${deltaStr}) · ${modeStr}${srcInfo}${limStr}`;
+  tip.classList.toggle('is-limit',hitMax||hitMin);
+  const anchorMs=edge==='right'?(s.start_ms+targetDur):(s.start_ms-rollDelta);
+  tip.style.left=Math.max(8,Math.min(92,100*anchorMs/oldTotal))+'%';
+ };
+ const finish=ev=>{
+  handle.onpointermove=handle.onpointerup=handle.onpointercancel=null;
+  tip.remove();b.classList.remove('is-resizing');
+  this.closeScrubPreview();
+  this.dragged=true;setTimeout(()=>{this.dragged=false;},80);
+  if(ev&&ev.type==='pointerup'&&moved&&targetDur!==s.duration_ms){
+   this.resizeShot(s,edge,targetDur);
+  }else{
+   this.drawTimeline();this.highlight(this.activeSentence());
+  }
+ };
+ handle.onpointermove=paint;
+ handle.onpointerup=finish;
+ handle.onpointercancel=finish;
+ paint(e);
+};
+
+W.prototype.startSlipShot=function(e,b,s,bounds){
+ if(e.button!==0||s.locked||!this.canEdit()||!bounds.hasSel)return;
+ if(e.target.closest('.sw-resize-handle'))return;
+ e.preventDefault();
+ const track=this.node('shot-track'),x0=e.clientX,oldTotal=Math.max(1,this.project.duration_ms);
+ const trackW=Math.max(1,track.getBoundingClientRect().width),baseMsPerPx=oldTotal/trackW;
+ const sel=s.selection,oldStart=sel.source_start_ms,srcLen=sel.source_end_ms-sel.source_start_ms;
+ const maxStart=Math.max(bounds.minSrc,bounds.maxSrc-srcLen);
+ const availRange=Math.max(0,maxStart-bounds.minSrc);
+ const cardW=Math.max(120,b.getBoundingClientRect().width);
+ const slipMsPerPx=Math.max(baseMsPerPx,availRange/Math.max(cardW*1.6,220));
+ let active=false,newStart=oldStart,tip=null,bar=null,winEl=null,lastFilmAt=0;
+ const fmt=ms=>(ms/1000).toFixed(2)+'s';
+
+ const move=ev=>{
+  const dx=ev.clientX-x0;
+  if(!active&&Math.abs(dx)<5)return;
+  if(!active){
+   active=true;
+   this.player?.pause();
+   this.selected=s.id;
+   b.classList.add('is-slipping');
+   tip=E('div','','sw-resize-tip');
+   track.append(tip);
+   bar=E('div',null,'sw-slip-bar');
+   winEl=E('i',null,'sw-slip-win');
+   bar.append(winEl);
+   b.append(bar);
+   this.openScrubPreview(sel.asset);
+   try{b.setPointerCapture(e.pointerId);}catch(_){}
+  }
+  const rawStart=oldStart+Math.round(dx*slipMsPerPx);
+  newStart=Math.max(bounds.minSrc,Math.min(maxStart,rawStart));
+  const newEnd=newStart+srcLen;
+  const hitStart=availRange>0&&newStart<=bounds.minSrc&&rawStart<bounds.minSrc;
+  const hitEnd=availRange>0&&newStart>=maxStart&&rawStart>maxStart;
+  if(winEl&&bounds.totalSrc>0){
+   winEl.style.left=(100*newStart/bounds.totalSrc)+'%';
+   winEl.style.width=Math.max(6,100*srcLen/bounds.totalSrc)+'%';
+  }
+  if(availRange<=0){
+   tip.textContent=`原片 ${fmt(oldStart)}–${fmt(oldStart+srcLen)} / ${fmt(bounds.totalSrc)} · 已占满原片无可滑动余量`;
+   tip.classList.add('is-limit');
+  }else{
+   const shift=newStart-oldStart;
+   const shiftStr=(shift>=0?'+':'')+fmt(shift);
+   const limStr=hitStart?' · 已到原片开头':hitEnd?' · 已到原片末尾':'';
+   tip.textContent=`滑选原片 ${fmt(newStart)}–${fmt(newEnd)} / ${fmt(bounds.totalSrc)} (${shiftStr})${limStr}`;
+   tip.classList.toggle('is-limit',hitStart||hitEnd);
+  }
+  tip.style.left=Math.max(8,Math.min(92,100*(s.start_ms+s.duration_ms/2)/oldTotal))+'%';
+  this.seekScrubPreview(newStart,`滑选原片 ${fmt(newStart)}–${fmt(newEnd)}`);
+  const nowT=performance.now();
+  if(nowT-lastFilmAt>160){lastFilmAt=nowT;this.refreshCardFilm(b,sel.asset,newStart,newEnd);}
+ };
+ const up=ev=>{
+  document.removeEventListener('pointermove',move);
+  document.removeEventListener('pointerup',up);
+  document.removeEventListener('pointercancel',up);
+  if(!active)return;
+  tip?.remove();bar?.remove();b.classList.remove('is-slipping');
+  this.closeScrubPreview();
+  this.dragged=true;setTimeout(()=>{this.dragged=false;},80);
+  if(ev&&ev.type==='pointerup'&&newStart!==oldStart){
+   this.slipShot(s,newStart);
+  }else{
+   this.drawTimeline();this.highlight(this.activeSentence());
+  }
+ };
+ document.addEventListener('pointermove',move);
+ document.addEventListener('pointerup',up);
+ document.addEventListener('pointercancel',up);
+};
+
 const drawTimeline=W.prototype.drawTimeline;
 W.prototype.drawTimeline=function(){
  drawTimeline.call(this);const track=this.node('shot-track');if(!track)return;
+ for(const oldCut of track.querySelectorAll('.sw-cut-handle'))oldCut.remove();
  for(const b of track.querySelectorAll('[data-shot]')){
   const s=this.shots.find(x=>x.id===b.dataset.shot);if(!s)continue;
-  b.onclick=e=>{if(this.dragged){this.dragged=false;return;}const r=b.getBoundingClientRect(),at=Math.round(s.start_ms+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(s.duration_ms-1));this.selectShot(s);this.seek(at);};
-  b.onpointerdown=e=>this.dragShot(e,b,s);
+  const bounds=this.resizeBounds(s);
+  b.onclick=e=>{if(this.dragged||e.target.closest('.sw-resize-handle')){this.dragged=false;return;}const r=b.getBoundingClientRect(),at=Math.round(s.start_ms+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(s.duration_ms-1));this.selectShot(s);this.seek(at);};
+  if(this.view==='saved'&&!s.locked){
+   b.onpointerdown=e=>this.startSlipShot(e,b,s,bounds);
+   b.title=(s.selection?.asset.name||'未选画面')+' · 左右拖动中间滑选原片内容，拖动左右边缘联动调整时长';
+   for(const edge of ['left','right']){
+    const h=E('span','','sw-resize-handle is-'+edge);
+    h.dataset.edge=edge;
+    h.title=edge==='right'?'拖动右边缘联动拉长/拉短时长（依据原片真实画面）':'拖动左边缘联动拉长/拉短时长（依据原片真实画面）';
+    h.setAttribute('aria-label',edge==='right'?'拉动右侧调整镜头时长':'拉动左侧调整镜头时长');
+    h.onpointerdown=ev=>this.startResizeShot(ev,b,s,edge,bounds);
+    b.append(h);
+   }
+  }
  }
-};
-W.prototype.dragShot=function(e,b,s){
- if(e.button!==0||s.locked||!this.canEdit()||this.shots.length<2)return;
- e.preventDefault();const track=this.node('shot-track'),x0=e.clientX;let marker=null,target=null;
- const indexAt=x=>{const r=track.getBoundingClientRect(),t=(x-r.left)/r.width*this.project.duration_ms;let n=0;for(const o of this.shots){if(o.id!==s.id&&(o.start_ms+o.end_ms)/2<t)n++;}return n;};
- const move=ev=>{if(!marker&&Math.abs(ev.clientX-x0)<8)return;if(!marker){marker=E('i',null,'sw-insert-marker');track.append(marker);b.classList.add('is-dragging');try{b.setPointerCapture(e.pointerId);}catch(_){}}target=indexAt(ev.clientX);const others=this.shots.filter(o=>o.id!==s.id);const edge=target<others.length?others[target].start_ms:this.project.duration_ms;marker.style.left=100*edge/this.project.duration_ms+'%';};
- const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);if(!marker)return;marker.remove();b.classList.remove('is-dragging');this.dragged=true;setTimeout(()=>{this.dragged=false;},60);const from=this.shots.indexOf(s);if(target!==null&&target!==from&&this.shots.slice(Math.min(from,target),Math.max(from,target)+1).every(o=>o.id===s.id||!o.locked)){this.selected=s.id;this.moveShot(0,target);}else if(target!==from)this.say('移动范围内有锁定镜头',true);};
- document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);
 };
 })(window);
 

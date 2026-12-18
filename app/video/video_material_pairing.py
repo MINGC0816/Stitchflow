@@ -141,7 +141,10 @@ def pair_day(picks, folds):
                 and fold.get('outfit_index')
                 and pick.get('outfit_index') != fold.get('outfit_index')
             )
-            score = item_score(pick, fold) + (3.0 if same_outfit else (-3.0 if diff_outfit else 0.0))
+            # 双方都明确归属不同套装文件夹时，严禁跨套错误配对
+            if diff_outfit:
+                continue
+            score = item_score(pick, fold) + (3.0 if same_outfit else 0.0)
             gap = (fold.get('shoot_ts') or 0) - (pick.get('shoot_ts') or 0)
             # 桌面整理通常发生在配货之后；更早的只在没有别的候选时才排上来。
             penalty = 0 if gap >= 0 else 1
@@ -154,7 +157,7 @@ def pair_day(picks, folds):
         used_picks.add(pi)
         used_folds.add(fi)
         pairs.append((picks[pi], folds[fi], -neg_score))
-    pairs.sort(key=lambda row: (row[0].get('shoot_ts') or 0))
+    pairs.sort(key=lambda row: (row[0].get('outfit_index') or row[1].get('outfit_index') or 999, row[0].get('shoot_ts') or 0))
     return (pairs,
             [p for i, p in enumerate(picks) if i not in used_picks],
             [f for i, f in enumerate(folds) if i not in used_folds])
@@ -192,7 +195,9 @@ class Pairing:
             from app.video.video_material_captions import Captions
             if getattr(self, '_captions', None) is None:
                 self._captions = Captions(self.store_owner, self.store_owner.root)
-            data = self._captions.transcript(asset_id)
+            data = self._captions.cached_transcript(asset_id)
+            if not data:
+                return ''
             return ' '.join(seg.get('text') or '' for seg in data.get('segments') or [])
         except Exception:
             return ''
@@ -204,7 +209,9 @@ class Pairing:
             from app.video.video_material_captions import Captions
             if getattr(self, '_captions', None) is None:
                 self._captions = Captions(self.store_owner, self.store_owner.root)
-            data = self._captions.transcript(asset_id)
+            data = self._captions.cached_transcript(asset_id)
+            if not data:
+                return []
             text = ' '.join(seg.get('text') or '' for seg in data.get('segments') or [])
             return spoken_kinds(text)
         except Exception:
@@ -248,22 +255,33 @@ class Pairing:
                     (store_id, date))}
                 db.execute("DELETE FROM material_pairs WHERE store_id=? AND shoot_date=? AND status!='manual'",
                            (store_id, date))
-                for index, (pick, fold, score) in enumerate(pairs, start=1):
-                    if index in manual:
+                used_indices = set(manual.keys())
+                for seq_idx, (pick, fold, score) in enumerate(pairs, start=1):
+                    p_oi = pick.get('outfit_index')
+                    f_oi = fold.get('outfit_index')
+                    same_outfit = bool(p_oi and f_oi and p_oi == f_oi)
+                    pref_idx = p_oi or f_oi or seq_idx
+                    if pref_idx in manual:
                         continue
+                    while pref_idx in used_indices:
+                        pref_idx += 1
+                    used_indices.add(pref_idx)
                     stamp = now()
-                    conflict = outer_conflict(self._spoken_text(pick['asset_id']),
-                                              self._spoken_text(fold['asset_id']))
-                    if conflict:
-                        status, note = 'rejected', '配货与桌面整理的外套品类不一致，已放弃'
-                    elif score >= MIN_SCORE:
-                        status, note = 'paired', '衣物标签相符'
+                    if same_outfit:
+                        status, note = 'paired', f'同套目录绑定（第{p_oi}套）'
                     else:
-                        status, note = 'unconfirmed', '衣物标签未对上，请人工确认'
+                        conflict = outer_conflict(self._spoken_text(pick['asset_id']),
+                                                  self._spoken_text(fold['asset_id']))
+                        if conflict:
+                            status, note = 'rejected', '配货与桌面整理的外套品类不一致，已放弃'
+                        elif score >= MIN_SCORE:
+                            status, note = 'paired', '衣物标签相符'
+                        else:
+                            status, note = 'unconfirmed', '衣物标签未对上，请人工确认'
                     db.execute('''INSERT INTO material_pairs
                         (id,store_id,shoot_date,outfit_index,pick_asset_id,fold_asset_id,status,score,note,created_at,updated_at)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
-                        (uid(), store_id, date, index, pick['asset_id'], fold['asset_id'],
+                        (uid(), store_id, date, pref_idx, pick['asset_id'], fold['asset_id'],
                          status, score, note, stamp, stamp))
             created.append(dict(date=date, paired=len(pairs),
                                 unconfirmed=sum(1 for _, _, s in pairs if s < MIN_SCORE),

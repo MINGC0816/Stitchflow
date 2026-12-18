@@ -106,6 +106,7 @@ class ProductionAPI:
                     q = parse_qs(url.query)
                     rel_path = q.get('path', [''])[0]
                     strict = q.get('strict', [''])[0] == '1'
+                    skip_rebuild = q.get('skip_rebuild', [''])[0] == '1'
                     fallback_store = q.get('store_id', [''])[0] or None
                     if any(p.strip().lower().startswith(('示例', 'example', '.')) for p in rel_path.replace('\\', '/').split('/') if p.strip()):
                         rem = size
@@ -134,6 +135,7 @@ class ProductionAPI:
                             rel_path=rel_path,
                             strict=strict,
                             fallback_store_id=fallback_store,
+                            rebuild_pairs=not skip_rebuild,
                         )
                         handler.send_data(result, 201)
                     finally:

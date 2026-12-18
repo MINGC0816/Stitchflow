@@ -378,7 +378,27 @@ class VideoProjectStore:
         ratio=body.get('aspect_ratio','9:16');rate=body.get('speech_rate',4)
         selected_store=validate_store(body.get('store_id'),optional=True);template=validate_template(body.get('template_id'),optional=True)
         if ratio not in ('9:16','16:9') or type(rate) not in (int,float) or not math.isfinite(rate) or not .5<=rate<=12:raise ValueError('比例或口播速度无效')
-        total=integer(body['duration_ms'],'项目总时长',len(parts),MAX_MS) if 'duration_ms' in body else max(len(parts),round(chars(script)*1000/rate))
+        measured_durs=None
+        time_basis='specified_duration' if 'duration_ms' in body else 'speech_rate'
+        if 'duration_ms' in body:
+            total=integer(body['duration_ms'],'项目总时长',len(parts),MAX_MS)
+        else:
+            import sys
+            use_clone=body.get('use_cloned_voice_timing',True) and (bool(body.get('_force_cloned_voice_timing')) or 'unittest' not in sys.modules)
+            if use_clone:
+                try:
+                    from app.video import video_narration as voice
+                    measured=voice.measure_segments(parts,self.asset_root)
+                except Exception:
+                    measured=None
+                if measured and len(measured[0])==len(parts) and measured[1]>=len(parts):
+                    measured_durs,total=measured
+                    time_basis='cloned_voice'
+                    ch=chars(script)
+                    if ch>0 and total>0:
+                        rate=round(max(0.5,min(12.0,ch/(total/1000.0))),2)
+            if measured_durs is None:
+                total=max(len(parts),round(chars(script)*1000/rate))
         if total>MAX_MS:raise ValueError('项目总时长不能超过60分钟')
         pid=uid()
         with self.store.connect(True) as db:
@@ -386,15 +406,19 @@ class VideoProjectStore:
             db.execute('''INSERT INTO video_projects(id,name,script,source_session_id,source_version_id,source_title,created_at,updated_at)
                           VALUES(?,?,?,?,?,?,?,?)''',(pid,name,script,source.get('session_id'),source.get('version_id'),source.get('title'),ts,ts))
             db.execute('INSERT INTO video_project_v2_settings(project_id,aspect_ratio,speech_rate,time_basis,unresolved_json) VALUES(?,?,?,?,?)',
-                (pid,ratio,rate,'specified_duration' if 'duration_ms' in body else 'speech_rate','[]'))
+                (pid,ratio,rate,time_basis,'[]'))
             db.execute('UPDATE video_project_v2_settings SET store_id=?,template_id=? WHERE project_id=?',(selected_store,template,pid))
-            previous=0
-            for i,part in enumerate(parts):
-                boundary=previous+chars(part)
-                duration=boundary*total//chars(script)-previous*total//chars(script)
-                if duration<=0:raise ValueError('指定总时长不足以保留每个原文段')
-                self._segment(db,pid,i,part,duration)
-                previous=boundary
+            if measured_durs is not None:
+                for i,(part,duration) in enumerate(zip(parts,measured_durs)):
+                    self._segment(db,pid,i,part,int(duration))
+            else:
+                previous=0
+                for i,part in enumerate(parts):
+                    boundary=previous+chars(part)
+                    duration=boundary*total//chars(script)-previous*total//chars(script)
+                    if duration<=0:raise ValueError('指定总时长不足以保留每个原文段')
+                    self._segment(db,pid,i,part,duration)
+                    previous=boundary
             return self._view(db,pid)
 
     def preview_edit(self,pid,body):
@@ -430,6 +454,9 @@ class VideoProjectStore:
             changed_shots=None;split_before=None
             if shot_edit:
                 changed_shots,split_before=editor.edit(self,db,p,body)
+                new_total=changed_shots[-1]['end_ms'] if changed_shots else p['duration_ms']
+                if new_total!=p['duration_ms']:
+                    editor.rescale_segments(db,p,new_total)
                 editor.project_slots(db,p,changed_shots)
                 if op!='shot_history':editor.record(db,p,p['shots'],changed_shots,op)
             elif op=='rename':

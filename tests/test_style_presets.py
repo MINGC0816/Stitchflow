@@ -121,18 +121,64 @@ class StylePresetTests(unittest.TestCase):
 
 
     def test_store_advantages_default_override_and_guide(self):
-        self.assertIn('150–400元', DEFAULT_STORE_ADVANTAGES)
+        self.assertIn('单件比商场便宜一半多', DEFAULT_STORE_ADVANTAGES)
+        self.assertNotIn('两三百', DEFAULT_STORE_ADVANTAGES)
+        self.assertNotIn('150–400元', DEFAULT_STORE_ADVANTAGES)
         self.assertEqual(DEFAULT_STORE_ADVANTAGES, normalize_store_advantages(None))
         self.assertEqual('', normalize_store_advantages('   '))
         self.assertEqual('单件200-350元', normalize_store_advantages(' 单件200-350元 '))
         self.assertEqual(5000, len(normalize_store_advantages('测' * 5000)))
         guide_default = style_preset_guide('canshan_t12_fusion')
-        self.assertIn('150–400元', guide_default['store_advantages'])
+        self.assertIn('单件比商场便宜一半多', guide_default['store_advantages'])
         self.assertIn('至少 2 处具体的对比锚点', guide_default['generate_rules'])
         self.assertIn('用词空泛无对比', guide_default['quality_rules'])
         guide_custom = style_preset_guide('canshan_t12_fusion', '单件199-399元，买三套不到一千元')
         self.assertIn('买三套不到一千元', guide_custom['generate_rules'])
         self.assertIn('买三套不到一千元', guide_custom['quality_rules'])
+
+
+    def test_custom_account_single_and_fusion_style_guide(self):
+        from app.creation.style_presets import ACCOUNT_CUSTOM_PRESET, normalize_style_account_ids, build_account_style_guide
+        self.assertEqual(ACCOUNT_CUSTOM_PRESET, normalize_style_preset(ACCOUNT_CUSTOM_PRESET))
+        self.assertEqual(['a1', 'a2'], normalize_style_account_ids(['a1', 'a2', 'a1']))
+        with self.assertRaises(ValueError):
+            normalize_style_account_ids(['a1', 'a2', 'a3', 'a4', 'a5'])
+
+        acc1 = {
+            'account_id': 'a1', 'display_name': 'R.kings', 'author_name': 'R.kings', 'platform_label': '视频号',
+            'profile': {
+                'tagline': '店主复盘接待反转口碑种草', 'persona': '亲近真诚店主',
+                'opening_hooks': ['人物报到式'], 'structure_steps': ['定身份', '讲顾虑', '试穿反转', '口碑收口'],
+                'rhythm_traits': '口语短句', 'closing_style': '顾客复购承诺收尾',
+                'slot_roles': [
+                    {'role': '角色A', 'guidance': '指导A'},
+                    {'role': '角色B', 'guidance': '指导B'},
+                    {'role': '角色C', 'guidance': '指导C'},
+                ],
+            },
+        }
+        acc2 = {
+            'account_id': 'a2', 'display_name': 'T12Label.', 'author_name': 'T12Label.', 'platform_label': '视频号',
+            'profile': {
+                'tagline': '克制买手审美独白', 'persona': '冷静克制主理人',
+                'opening_hooks': ['审美观点切入'], 'structure_steps': ['拆解痛点', '选品标准', '金句收尾'],
+                'rhythm_traits': '短句留白', 'closing_style': '高余韵金句',
+                'slot_roles': [],
+            },
+        }
+        g_single = build_account_style_guide([acc1])
+        self.assertEqual(['R.kings'], g_single['preferred_authors'])
+        self.assertIn('严禁出现任何具体金额数字', g_single['generate_rules'])
+        role0, guide0 = slot_guidance(ACCOUNT_CUSTOM_PRESET, 0, 3, {'style_preset_guide': g_single})
+        self.assertEqual(('角色A', '指导A'), (role0, guide0))
+
+        g_fusion = build_account_style_guide([acc1, acc2])
+        self.assertEqual(['R.kings', 'T12Label.'], g_fusion['preferred_authors'])
+        self.assertIn('多账号融合', g_fusion['label'])
+        self.assertEqual(3, len(g_fusion['slot_roles']))
+        role1, _ = slot_guidance(ACCOUNT_CUSTOM_PRESET, 1, 3, {'style_preset_guide': g_fusion})
+        self.assertIn('融合第2击', role1)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -208,7 +208,7 @@ class ProductionService:
             result['processing']['status']=result['asset']['visual_status']
         return result
 
-    def import_material_library_video(self, temporary, *, rel_path, strict=False, fallback_store_id=None):
+    def import_material_library_video(self, temporary, *, rel_path, strict=False, fallback_store_id=None, rebuild_pairs=True):
         """Structured & folder upload entrypoint dedicated to 整合素材库 (POV pick/fold/pack)."""
         from datetime import datetime, timezone
         from app.production.production_material_v2 import (
@@ -259,8 +259,7 @@ class ProductionService:
             if not sid:
                 raise ValueError('未从文件夹路径识别到门店，请选择包含门店名称的目录或先选定门店')
             stage = stage_of(dir_only)
-            if not stage:
-                raise ValueError('文件夹路径中未识别到有效阶段目录（01_配货 / 02_桌面整理 / 03_打包发货）')
+            # 文件夹模式若未建阶段子目录（如直接放在「第三套/」下），允许先入库并交由视觉理解自动识别阶段
             fdate, _ = folder_date(dir_only)
             ndate, _ = shoot_time(filename)
             shoot_date = fdate or ndate
@@ -312,8 +311,9 @@ class ProductionService:
             garments=(prior.get('garments') or ()) if prior else (),
             hands=(prior.get('hands') or ()) if prior else (),
         )
+        effective_stage = stage or (prior.get('stage') if prior else None)
         pairs = getattr(self, 'pairing', None)
-        if pairs is not None:
+        if rebuild_pairs and pairs is not None:
             try:
                 pairs.rebuild(sid)
             except Exception:
@@ -327,7 +327,8 @@ class ProductionService:
             shoot_date=shoot_date,
             outfit=outfit_seg,
             outfit_index=outfit_index,
-            stage=stage,
+            stage=effective_stage,
+            stage_pending=not bool(effective_stage),
         )
 
     def _set_import_context(self, identifier, source, perspective, shoot_batch):

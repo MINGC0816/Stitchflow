@@ -11,7 +11,7 @@
   const orientationLabel = a => ({portrait:'竖屏',landscape:'横屏',square:'方形'})[a.metadata.orientation] || '视频';
   const seconds = ms => (ms / 1000).toFixed(2) + ' 秒';
   let page = 1, size = 20, serial = 0, analyzing=false, uploading = false, folderBusy = false;
-  UI.setNav('/production-assets', '生产素材库');
+  UI.setNav('/production-assets', '剧情素材库');
   function normalizeProductionTask(item){
     const kind=item.kind||(item.asset_id?'visual':'import'),assetId=item.asset_id||(kind==='visual'?item.object_id:'');
     return {...item,kind,asset_id:assetId,object_name:item.object_name&&item.object_name!=='未知对象'?item.object_name:item.asset_name||item.directory||item.object_id||assetId||(kind==='import'?'文件夹导入':'生产素材'),task_type:!item.task_type||['-','—'].includes(item.task_type)?item.label||(kind==='visual'?'理解生产素材':'文件夹导入'):item.task_type,completed_at:item.completed_at||item.finished_at||(!['queued','running','scanning','index_pending'].includes(item.status)?item.updated_at:null)};

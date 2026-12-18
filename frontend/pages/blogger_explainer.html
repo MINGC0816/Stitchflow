@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>博主讲解 · Stitchflow</title>
+<title>讲解模式 · Stitchflow</title>
 <link rel="stylesheet" href="/ui.css?v=bal20261217">
 <link rel="stylesheet" href="/material-integration.css?v=matv7">
 <style>
@@ -52,8 +52,10 @@
 .be-chapter-pill{position:absolute;left:5.0%;top:6.8%;z-index:4;max-width:88%;padding:0 0 0 11px;border-left:2.5px solid #F0DCC0;background:transparent;color:#fff;pointer-events:none;display:grid;gap:2px;transition:opacity .2s ease}
 .be-chapter-pill .be-look-eyebrow{font-size:11px;font-weight:700;letter-spacing:.22em;color:#F0DCC0;text-transform:uppercase;line-height:1.15;text-shadow:0 1px 4px rgba(0,0,0,.65)}
 .be-chapter-pill .be-look-title{font-family:'Noto Serif SC','Noto Serif CJK SC',SimSun,serif;font-size:18px;font-weight:700;letter-spacing:.06em;color:#fff;line-height:1.2;text-shadow:0 1.5px 6px rgba(0,0,0,.78),0 0 2px rgba(0,0,0,.55)}
-.be-detail-pill{position:absolute;left:7.2%;top:6.8%;z-index:4;max-width:84%;padding:0;background:transparent;color:#F2F4F8;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-shadow:0 1px 4px rgba(0,0,0,.75);pointer-events:none;transition:opacity .2s ease,top .2s ease}
-.be-detail-pill.is-stacked{top:14.2%}
+.be-detail-pill{position:absolute;left:5.0%;top:6.8%;z-index:4;max-width:88%;padding:0 0 0 11px;border-left:2.5px solid #F0DCC0;background:transparent;color:#fff;pointer-events:none;display:grid;gap:2px;transition:opacity .25s ease,top .2s ease}
+.be-detail-pill .be-look-eyebrow{font-size:10.5px;font-weight:700;letter-spacing:.22em;color:#F0DCC0;text-transform:uppercase;line-height:1.15;text-shadow:0 1px 4px rgba(0,0,0,.72)}
+.be-detail-pill .be-look-title{font-family:'Noto Serif SC','Noto Serif CJK SC',SimSun,serif;font-size:17px;font-weight:700;letter-spacing:.06em;color:#fff;line-height:1.2;text-shadow:0 1.5px 6px rgba(0,0,0,.84),0 0 2px rgba(0,0,0,.62)}
+.be-detail-pill.is-stacked{top:15.2%}
 .be-sub-overlay{position:absolute;left:6.5%;right:6.5%;bottom:25%;z-index:4;text-align:center;color:#fff;font-size:21px;font-weight:700;line-height:1.35;letter-spacing:.5px;text-shadow:0 1.5px 3.5px rgba(0,0,0,.96),0 0 10px rgba(0,0,0,.82);pointer-events:none;word-break:keep-all}
 .be-zoom-badge{position:absolute;left:10px;top:10px;z-index:7;background:rgba(24,24,27,.72);color:#fff;font-size:11.5px;padding:3px 9px;border-radius:99px;font-variant-numeric:tabular-nums;pointer-events:none}
 .be-fs-btn{position:absolute;right:10px;top:10px;z-index:7;height:28px;padding:0 10px;background:rgba(24,24,27,.75);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:7px;font-size:12px;cursor:pointer;box-shadow:none}
@@ -185,11 +187,11 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
 <div class="app-shell">
   <aside class="sidebar" id="app-sidebar"></aside>
   <main class="workspace">
-    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">博主讲解</div></header>
+    <header class="topbar"><div class="breadcrumbs" id="breadcrumbs">讲解模式</div></header>
     <div class="content">
       <div class="page-intro">
         <div>
-          <h1>博主讲解</h1>
+          <h1>讲解模式</h1>
           <p class="subtle" style="margin:4px 0 0;font-size:13px;color:#64748b">按「门店 + 拍摄日期」一键合成当日完整讲解视频：自动过滤重复副本、排定叙事顺序、剔除口误结巴与换衣停顿，配齐拉幕封面与对标 BGM。</p>
         </div>
         <div class="page-actions">
@@ -204,7 +206,7 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
       <!-- Create / Merge Setup Panel -->
       <section class="card be-setup-card" id="setupPanel" hidden>
         <div class="be-row" style="margin-bottom:12px">
-          <b style="font-size:16px">生成博主讲解精剪整片</b>
+          <b style="font-size:16px">生成讲解模式精剪整片</b>
           <div class="be-mode-tabs" id="createModeTabs">
             <button type="button" class="active" data-mode="date">按门店 + 日期出一整片（推荐）</button>
             <button type="button" data-mode="custom">手动自选片段</button>
@@ -242,7 +244,7 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
           <select id="projectSelect" title="切换精剪任务" style="max-width:260px;font-weight:600"></select>
           <button type="button" id="coverStudioBtn">设置封面</button>
           <button type="button" id="reanalyzeBtn">重新 AI 精剪</button>
-          <a class="page-link" id="jianyingLink" target="_blank" rel="noopener">导出到剪映</a>
+          <button type="button" id="jianyingLink" title="导出为可编辑剪映草稿（支持一键直连本机剪映或下载工程包）">导出到剪映</button>
           <button type="button" class="primary" id="exportBtn">生成精剪成片</button>
           <button type="button" id="watchExportBtn" hidden>播放成片</button>
           <a class="page-link" id="downloadLink" hidden download>下载成片</a>
@@ -279,11 +281,23 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
               <div class="be-player-bar">
                 <button type="button" class="primary" id="playBtn">▶ 试看精剪效果</button>
                 <button type="button" id="restartBtn">从头播放</button>
-                <select id="speedSelect" style="width:auto">
+                <select id="speedSelect" style="width:auto" title="预览与成片导出倍速（支持自定义倍率）">
+                  <option value="0.75">0.75×</option>
                   <option value="1">1.0×</option>
+                  <option value="1.15">1.15×</option>
+                  <option value="1.2">1.2×</option>
                   <option value="1.25">1.25×</option>
+                  <option value="1.35">1.35×</option>
                   <option value="1.5">1.5×</option>
+                  <option value="2">2.0×</option>
+                  <option value="custom">自定义…</option>
                 </select>
+                <span id="customSpeedWrap" hidden style="display:inline-flex;align-items:center;gap:3px">
+                  <input id="customSpeedInput" type="number" min="0.5" max="2.5" step="0.05" value="1.25"
+                         style="width:64px;height:32px;padding:0 6px;border:1px solid #d4d4d8;border-radius:7px;font-size:12.5px;color:#18181b;background:#fff"
+                         title="输入 0.5 ~ 2.5 倍速，回车或失焦保存，重新生成成片即按此倍率导出">
+                  <span style="font-size:12px;color:#52525b">×</span>
+                </span>
                 <div class="be-space"></div>
                 <button type="button" id="exitFsInlineBtn" hidden>✕ 退出放大</button>
               </div>
@@ -298,8 +312,8 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
             <div class="be-cover-strip">
               <img id="coverThumbImg" class="be-cover-thumb" alt="封面缩略图" title="点击打开封面设置">
               <div class="be-cover-strip-info">
-                <strong>首帧拉幕封面（0.45s 定格 + 丝滑上拉）</strong>
-                <small>与「视频创作」同款杂志/抖音大字/双图拼贴封面</small>
+                <strong>首帧静止封面（0.1s 直切正片）</strong>
+                <small>与「剧情模式」同款杂志/抖音大字/双图拼贴封面</small>
               </div>
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer"><input type="checkbox" id="optCover" checked>启用</label>
               <button type="button" id="coverQuickBtn" style="height:30px;padding:0 10px;font-size:12px;border-radius:7px">编辑</button>
@@ -323,9 +337,11 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
                 <div class="be-opt-row">
                   <label title="跳切处自动交替 1.00x 与 1.06x，锚定人物眼线高度避免跳帧生硬"><input type="checkbox" id="optZoom" checked> 稳眼线微缩放跳切</label>
                   <label title="新套装出场时左上角浮现 LOOK 01/02/03 单品胶囊角标"><input type="checkbox" id="optChapters" checked> 套装章节浮标</label>
+                  <label title="前置摄像头镜像拍摄时自动水平翻正画面，使品牌 Logo 与衣物文字正向显示（字幕与角标始终保持正向）"><input type="checkbox" id="optMirrorFix" checked> 前置镜像翻正</label>
                 </div>
-                <div class="be-opt-row">
-                  <label title="讲解领口、图案、刺绣、面料毛感等细节时，0.35s 丝滑缓推至 1.36x 对准衣服局部并防竖切人脸，讲完平滑拉回"><input type="checkbox" id="optDetailZoom" checked> 细节讲解丝滑推镜（1.36x 特写）</label>
+                <div class="be-opt-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <label title="多模态语义+视觉识别衣领、袖口、刺绣、磨毛、拉毛、蕾丝、腰头等细节展示，约 1.1s 电影感缓推至 1.36x 精准对焦衣服局部，讲完平滑拉回"><input type="checkbox" id="optDetailZoom" checked> 细节讲解丝滑推镜（1.36x 特写）</label>
+                  <button id="btnRedetectDetails" class="be-btn-soft" type="button" style="height:26px;padding:0 10px;font-size:11.5px;border-radius:6px" title="用最新多模态算法重新扫描全部句子与画面，自动补齐遗漏的细节特写">智能重检细节</button>
                 </div>
               </div>
 
@@ -339,7 +355,7 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
               </div>
 
               <div class="be-set-group">
-                <div class="be-set-title">单行精剪字幕样式（与视频创作同款去标点排版）</div>
+                <div class="be-set-title">单行精剪字幕样式（与剧情模式同款去标点排版）</div>
                 <div class="be-opt-row">
                   <label><input type="checkbox" id="optSubs" checked> 烧录字幕</label>
                   <select id="optSubFont" style="flex:1;min-width:110px"></select>
@@ -416,10 +432,11 @@ dialog.be-modal video{width:100%;max-height:80vh;border-radius:9px;background:#0
   <video id="exportVideo" controls playsinline></video>
 </dialog>
 
-<script src="/ui-common.js?v=bal20261217"></script>
+<script src="/ui-common.js?v=nav20261218"></script>
+<script src="/jianying-bridge.js?v=jy20261218"></script>
 <script src="/video-cover.js?v=mi2"></script>
 <script>
-UI.setNav('/blogger-explainer', '博主讲解');
+UI.setNav('/blogger-explainer', '讲解模式');
 const $ = id => document.getElementById(id);
 function setChapterOverlay(badge){
   const el = $('chapterOverlay');
@@ -580,7 +597,7 @@ function renderProjectsTable() {
   $('projCountSub').textContent = `共 ${projects.length} 个任务`;
   const tbody = $('projTableBody');
   if (!projects.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无博主讲解任务，点击右上角「＋ 新建任务」即可生成。</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无讲解模式任务，点击右上角「＋ 新建任务」即可生成。</td></tr>';
     return;
   }
   const hasActiveExport = projects.some(p => p.export_status === 'queued' || p.export_status === 'running');
@@ -647,6 +664,34 @@ function renderProjectsTable() {
   }));
 }
 
+const SPEED_PRESETS = [0.75, 1, 1.15, 1.2, 1.25, 1.35, 1.5, 2];
+function clampPlaybackSpeed(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 1;
+  return Math.round(Math.max(0.5, Math.min(2.5, n)) * 100) / 100;
+}
+function getSelectedSpeed() {
+  if ($('speedSelect').value === 'custom') {
+    return clampPlaybackSpeed($('customSpeedInput').value);
+  }
+  return clampPlaybackSpeed($('speedSelect').value);
+}
+function syncSpeedUI(speedVal) {
+  const sp = clampPlaybackSpeed(speedVal);
+  const preset = SPEED_PRESETS.find(p => Math.abs(p - sp) < 0.005);
+  if (preset !== undefined) {
+    $('speedSelect').value = String(preset);
+    $('customSpeedWrap').hidden = true;
+    $('customSpeedInput').value = String(sp);
+  } else {
+    $('speedSelect').value = 'custom';
+    $('customSpeedWrap').hidden = false;
+    $('customSpeedInput').value = String(sp);
+  }
+  if (activeVid) activeVid.playbackRate = sp;
+  if (standbyVid) standbyVid.playbackRate = sp;
+}
+
 function readOptionsFromUI() {
   return {
     remove_duplicates: $('optDup').checked,
@@ -666,6 +711,7 @@ function readOptionsFromUI() {
     bgm_enabled: $('optBgm').checked,
     bgm_track: $('optBgmTrack').value || '00_轻奢法式钢琴萨克斯.wav',
     cover_enabled: $('optCover').checked,
+    playback_speed: getSelectedSpeed(),
   };
 }
 
@@ -684,6 +730,7 @@ function applyOptionsToUI(opts) {
     $('optBgmTrack').value = opts.bgm_track;
   }
   $('optCover').checked = opts.cover_enabled !== false;
+  syncSpeedUI(opts.playback_speed || 1);
 
   const ss = opts.subtitle_style || {font: 'yahei', size: 72, color: '#FFFFFF'};
   if ([...$('optSubFont').options].some(o => o.value === ss.font)) $('optSubFont').value = ss.font;
@@ -771,13 +818,28 @@ function renderProject() {
   $('workspace').hidden = false;
   $('projectSelect').value = proj.id;
   $('projTitle').textContent = proj.name;
-  $('jianyingLink').href = proj.jianying_url || `${API}/projects/${encodeURIComponent(proj.id)}/jianying`;
+  $('jianyingLink').onclick = () => {
+    if (!proj) return;
+    if (window.JianyingBridge) {
+      window.JianyingBridge.open({
+        baseUrl: `${API}/projects/${encodeURIComponent(proj.id)}`,
+        title: '讲解模式',
+        description: '导出为剪映多轨草稿：保留全部精剪讲解镜头入出点与画面微推缩放、独立 BGM 音轨、可编辑字幕轨与封面，原片自动去重，不影响现有成片。',
+      });
+    } else {
+      window.open(proj.jianying_url || `${API}/projects/${encodeURIComponent(proj.id)}/jianying`, '_blank');
+    }
+  };
 
   const st = proj.stats || {};
   const origS = (st.original_duration_ms || 0) / 1000;
   const outS = (st.output_duration_ms || 0) / 1000;
-  $('durBadge').textContent = `${origS.toFixed(1)}s → ${outS.toFixed(1)}s（精简 ${st.saved_pct || 0}%）`;
+  const sp = clampPlaybackSpeed(proj.options?.playback_speed || 1);
+  $('durBadge').textContent = Math.abs(sp - 1) >= 0.005
+    ? `${origS.toFixed(1)}s → ${(outS / sp).toFixed(1)}s（${sp}×倍速）`
+    : `${origS.toFixed(1)}s → ${outS.toFixed(1)}s（精简 ${st.saved_pct || 0}%）`;
   applyOptionsToUI(proj.options || {});
+  if ($('optMirrorFix')) $('optMirrorFix').checked = proj.mirror_fix !== false;
   refreshCoverPreviewImg();
 
   playClips = st.clips || [];
@@ -848,7 +910,7 @@ function renderProject() {
   }
   $('watchExportBtn').hidden = es !== 'done';
   $('downloadLink').hidden = es !== 'done';
-  if (es === 'done') $('downloadLink').href = proj.download_url;
+  if (es === 'done') $('downloadLink').href = `${proj.download_url}?t=${encodeURIComponent(proj.updated_at || Date.now())}`;
   if (busy) {
     exportTimer = setTimeout(() => openProject(proj.id, true), 2000);
   }
@@ -1023,6 +1085,14 @@ function preloadNextAsset(fromClipIdx) {
   }
 }
 
+function isAssetMirrored(aid) {
+  const list = (proj && proj.assets) || [];
+  const hit = list.find(a => a.id === aid);
+  if (hit && hit.mirror_fix !== undefined) return Boolean(hit.mirror_fix);
+  if ($('optMirrorFix')) return $('optMirrorFix').checked;
+  return proj ? proj.mirror_fix !== false : true;
+}
+
 function previewSingleSegment(seg) {
   stopPlayback(false);
   const aid = seg.asset_id || proj.asset_id;
@@ -1034,21 +1104,27 @@ function previewSingleSegment(seg) {
   const matchedDz = ($('optDetailZoom').checked && seg.detail_zoom)
     ? detailZooms.find(d => d.segment_id === seg.id)
     : null;
+  const mirrored = isAssetMirrored(aid);
   if (matchedDz) {
     const z = Number(matchedDz.zoom) || 1.36;
     const half = 0.5 / z;
-    const cx = Math.min(1 - half, Math.max(half, Number(matchedDz.fx) || 0.50));
+    const rawCx = Number(matchedDz.fx) || 0.50;
+    const cx = Math.min(1 - half, Math.max(half, mirrored ? (1 - rawCx) : rawCx));
     const cy = Math.min(1 - half, Math.max(half, Number(matchedDz.fy) || 0.58));
-    activeVid.style.transform = `translate(${((0.5 - cx * z) * 100).toFixed(3)}%, ${((0.5 - cy * z) * 100).toFixed(3)}%) scale(${z.toFixed(4)})`;
+    const tx = mirrored ? (0.5 + z * (1 - cx)) * 100 : (0.5 - cx * z) * 100;
+    const ty = (0.5 - cy * z) * 100;
+    activeVid.style.transform = mirrored
+      ? `translate(${tx.toFixed(3)}%, ${ty.toFixed(3)}%) scale(${(-z).toFixed(4)}, ${z.toFixed(4)})`
+      : `translate(${tx.toFixed(3)}%, ${ty.toFixed(3)}%) scale(${z.toFixed(4)})`;
     $('zoomBadge').textContent = `${z.toFixed(2)}x · 单句细节特写`;
   } else {
-    activeVid.style.transform = 'translate(0%, 0%) scale(1)';
+    activeVid.style.transform = mirrored ? 'translate(100%, 0%) scale(-1, 1)' : 'translate(0%, 0%) scale(1)';
     $('zoomBadge').textContent = '单句试听';
   }
   setChapterOverlay(seg.chapter_badge);
   $('detailOverlay').hidden = !(seg.detail_zoom && $('optDetailZoom').checked);
   $('detailOverlay').classList.toggle('is-stacked', Boolean(seg.chapter_badge));
-  $('detailOverlay').textContent = seg.detail_zoom ? `DETAIL 1.36x · ${seg.detail_label || '单品工艺细节'}` : '';
+  $('detailOverlay').innerHTML = seg.detail_zoom ? `<span class="be-look-eyebrow">DETAIL</span><span class="be-look-title">${String(seg.detail_label || '单品工艺细节').replace(/</g,'&lt;')}</span>` : '';
   $('subOverlay').textContent = $('optSubs').checked ? stripPunct(seg.display_text || seg.text) : '';
   const endS = seg.end_ms / 1000;
   const startPlay = () => {
@@ -1079,11 +1155,11 @@ function applyCameraTransformAt(clip, cIdx, tlMs) {
     const dz = detailZooms.find(d => tlMs >= d.start_ms && tlMs <= d.end_ms);
     if (dz) {
       activeDz = dz;
-      const rampMs = Math.max(130, dz.ramp_ms || 330);
+      const rampMs = Math.max(600, dz.ramp_ms || 1100);
       const uIn = Math.max(0, Math.min(1, (tlMs - dz.start_ms) / rampMs));
       const uOut = Math.max(0, Math.min(1, (dz.end_ms - tlMs) / rampMs));
       const u = Math.min(uIn, uOut);
-      const alpha = u * u * (3 - 2 * u);
+      const alpha = u * u * u * (u * (u * 6 - 15) + 10);
       const pz = Number(dz.zoom) || 1.36;
       z = baseZoom + (pz - baseZoom) * alpha;
       cx = cx0 + ((Number(dz.fx) || 0.50) - cx0) * alpha;
@@ -1091,12 +1167,16 @@ function applyCameraTransformAt(clip, cIdx, tlMs) {
     }
   }
 
+  const mirrored = isAssetMirrored(clip.asset_id || (proj && proj.asset_id));
   const half = 0.5 / Math.max(1, z);
-  const clampedCx = Math.min(1 - half, Math.max(half, cx));
+  const targetCx = mirrored ? (1 - cx) : cx;
+  const clampedCx = Math.min(1 - half, Math.max(half, targetCx));
   const clampedCy = Math.min(1 - half, Math.max(half, cy));
-  const tx = (0.5 - clampedCx * z) * 100;
+  const tx = mirrored ? (0.5 + z * (1 - clampedCx)) * 100 : (0.5 - clampedCx * z) * 100;
   const ty = (0.5 - clampedCy * z) * 100;
-  activeVid.style.transform = `translate(${tx.toFixed(3)}%, ${ty.toFixed(3)}%) scale(${z.toFixed(4)})`;
+  activeVid.style.transform = mirrored
+    ? `translate(${tx.toFixed(3)}%, ${ty.toFixed(3)}%) scale(${(-z).toFixed(4)}, ${z.toFixed(4)})`
+    : `translate(${tx.toFixed(3)}%, ${ty.toFixed(3)}%) scale(${z.toFixed(4)})`;
 
   if (activeDz) {
     $('zoomBadge').textContent = `${z.toFixed(2)}x · 细节推镜`;
@@ -1108,7 +1188,7 @@ function applyCameraTransformAt(clip, cIdx, tlMs) {
   if (activeDz && tlMs >= 920) {
     const chapVisible = !$('chapterOverlay').hidden;
     detEl.classList.toggle('is-stacked', chapVisible);
-    detEl.textContent = `DETAIL ${(Number(activeDz.zoom) || 1.36).toFixed(2)}x · ${activeDz.label || '单品工艺细节'}`;
+    detEl.innerHTML = `<span class="be-look-eyebrow">DETAIL</span><span class="be-look-title">${String(activeDz.label || '单品工艺细节').replace(/</g,'&lt;')}</span>`;
     detEl.hidden = false;
   } else {
     detEl.hidden = true;
@@ -1145,7 +1225,7 @@ function startClipAt(idx, withOpeningCover = false) {
   }
   preloadNextAsset(clipIdx);
 
-  activeVid.playbackRate = Number($('speedSelect').value) || 1;
+  activeVid.playbackRate = getSelectedSpeed();
   applyCameraTransformAt(clip, clipIdx, clip.timeline_start_ms);
 
   const curtain = $('coverCurtain');
@@ -1184,7 +1264,7 @@ function startClipAt(idx, withOpeningCover = false) {
         if (activeVid.readyState >= 1) launchVideo();
         else activeVid.addEventListener('loadedmetadata', launchVideo, {once: true});
       }, 350);
-    }, 450);
+    }, 100);
     return;
   }
 
@@ -1337,7 +1417,33 @@ $('restartBtn').onclick = () => {
   $('playBtn').textContent = '⏸ 暂停预览';
   startClipAt(0, true);
 };
-$('speedSelect').onchange = () => { if (activeVid) activeVid.playbackRate = Number($('speedSelect').value) || 1; };
+async function commitSpeedChange() {
+  const sp = getSelectedSpeed();
+  $('customSpeedInput').value = String(sp);
+  if (activeVid) activeVid.playbackRate = sp;
+  if (standbyVid) standbyVid.playbackRate = sp;
+  if (proj) {
+    await saveOptionsOnly();
+    UI.toast(`已设为 ${sp}× 倍速，点击「重新生成成片」将按此倍率导出最新版`);
+  }
+}
+$('speedSelect').onchange = async () => {
+  if ($('speedSelect').value === 'custom') {
+    $('customSpeedWrap').hidden = false;
+    $('customSpeedInput').focus();
+    $('customSpeedInput').select();
+    return;
+  }
+  $('customSpeedWrap').hidden = true;
+  await commitSpeedChange();
+};
+$('customSpeedInput').onchange = commitSpeedChange;
+$('customSpeedInput').onkeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('customSpeedInput').blur();
+  }
+};
 
 function toggleFullscreenPreview() {
   const shell = $('previewShell');
@@ -1493,8 +1599,11 @@ $('deleteProjBtn').onclick = async () => {
 $('exportBtn').onclick = async () => {
   if (!proj) return;
   try {
+    // Ensure latest options (including custom playback_speed) are saved before rendering
+    proj = await req(`/projects/${encodeURIComponent(proj.id)}/segments`, {options: readOptionsFromUI()});
+    const sp = clampPlaybackSpeed(proj.options?.playback_speed || 1);
     await req(`/projects/${encodeURIComponent(proj.id)}/export`, {});
-    UI.toast('已开始后台渲染精剪成片');
+    UI.toast(Math.abs(sp - 1) >= 0.005 ? `已开始按 ${sp}× 倍速后台渲染最新版成片` : '已开始后台渲染精剪成片');
     await openProject(proj.id, true);
   } catch (e) { setNotice(e.message); }
 };
@@ -1536,6 +1645,38 @@ $('filterTabs').querySelectorAll('button').forEach(b => b.onclick = () => {
     if (!projects.length) $('setupPanel').hidden = false;
   }
 })();
+
+if ($('optMirrorFix')) {
+  $('optMirrorFix').onchange = async () => {
+    if (!proj) return;
+    const next = $('optMirrorFix').checked;
+    try {
+      const updated = await req('/projects/' + encodeURIComponent(proj.id) + '/mirror', {mirror_fix: next});
+      proj = updated;
+      if (playClips.length) applyCameraTransformAt(playClips[clipIdx] || playClips[0], clipIdx || 0, 0);
+      refreshCoverPreviewImg();
+      if ($('coverDlg') && $('coverDlg').open && $('coverPreviewImg')) {
+        $('coverPreviewImg').src = `${API}/projects/${encodeURIComponent(proj.id)}/cover?t=${Date.now()}`;
+      }
+      setStatus(next ? '已开启前置镜像翻正（预览与封面已即时翻正，点击导出成片即写入成片）' : '已关闭前置镜像翻正（保持原始画面朝向）');
+    } catch (e) { setStatus(e.message, true); }
+  };
+}
+
+if ($('btnRedetectDetails')) {
+  $('btnRedetectDetails').onclick = async () => {
+    if (!currentProject) return;
+    const btn = $('btnRedetectDetails');
+    btn.disabled = true; btn.textContent = '识别中…';
+    try {
+      const updated = await UI.request(`/api/blogger/projects/${currentProject.id}/redetect-details`, {method:'POST', body:{}});
+      applyProject(updated);
+      const cnt = (updated.stats && updated.stats.detail_zoom_count) || 0;
+      UI.toast(`多模态细节识别完成：已精准标记 ${cnt} 处局部细节放大`);
+    } catch (e) { UI.toast(e.message, true); }
+    finally { btn.disabled = false; btn.textContent = '智能重检细节'; }
+  };
+}
 </script>
 </body>
 </html>

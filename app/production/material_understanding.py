@@ -564,6 +564,16 @@ class MaterialUnderstandingService:
                 return dict(self._batch, reused=True, stats=self.stats(store_id))
         if asset_ids:
             targets = [a for a in dict.fromkeys(asset_ids) if isinstance(a, str) and len(a) == 32]
+            if only_missing and targets:
+                with self.store.connect() as db:
+                    marks = ','.join('?' * len(targets))
+                    done_set = {
+                        r[0] for r in db.execute(
+                            f"SELECT asset_id FROM material_visual_understanding WHERE status='done' AND asset_id IN ({marks})",
+                            targets,
+                        ).fetchall()
+                    }
+                targets = [a for a in targets if a not in done_set]
         else:
             with self.store.connect() as db:
                 where = "WHERE t.asset_id IS NOT NULL AND COALESCE(a.category,'') NOT IN ('店铺空镜','店铺空镜素材','第三视角','韩系混搭叠穿属性')"
@@ -618,10 +628,24 @@ class MaterialUnderstandingService:
                         self._batch['updated_at'] = now()
             pairing = getattr(self.production, 'pairing', None)
             if pairing is not None:
-                try:
-                    pairing.rebuild(store_id)
-                except Exception:
-                    pass
+                rebuild_stores = [store_id] if store_id else []
+                if not rebuild_stores and targets:
+                    try:
+                        with self.store.connect() as db:
+                            marks = ','.join('?' * len(targets))
+                            rebuild_stores = [
+                                r[0] for r in db.execute(
+                                    f"SELECT DISTINCT json_extract(metadata,'$.store_id') FROM video_assets WHERE id IN ({marks}) AND json_extract(metadata,'$.store_id') IS NOT NULL",
+                                    targets,
+                                ).fetchall() if r[0]
+                            ]
+                    except Exception:
+                        rebuild_stores = []
+                for rsid in rebuild_stores:
+                    try:
+                        pairing.rebuild(rsid)
+                    except Exception:
+                        pass
             with self._lock:
                 self._batch['running'] = False
                 self._batch['current_asset'] = None

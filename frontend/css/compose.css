@@ -629,3 +629,218 @@
   font-size: 12px;
   color: var(--muted, #78716c);
 }
+
+/* Dynamic benchmark account style selector & learning UI */
+.style-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: #eceae4;
+  gap: 2px;
+}
+.style-mode-btn {
+  border: none;
+  background: transparent;
+  color: #57534e;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.style-mode-btn.active {
+  background: #ffffff;
+  color: #1c1917;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.style-preset-select-full {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: 36px;
+}
+.style-acct-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.style-acct-summary {
+  font-size: 12px;
+  color: #44403c;
+  font-weight: 500;
+}
+.style-acct-refresh {
+  font-size: 12px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.style-acct-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.style-acct-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e5e2dc;
+  border-radius: 8px;
+  background: #ffffff;
+  transition: border-color 0.15s, background 0.15s;
+}
+.style-acct-item.selected {
+  border-color: #1c1917;
+  background: #f6f4ef;
+}
+.style-acct-item.disabled {
+  opacity: 0.55;
+  background: #faf9f7;
+}
+.style-acct-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+.style-acct-main input[type="checkbox"] {
+  margin-top: 3px;
+  flex: 0 0 auto;
+  accent-color: #1c1917;
+}
+.style-acct-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.style-acct-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.style-acct-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1c1917;
+}
+.style-acct-chip {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f0eee9;
+  color: #57534e;
+}
+.style-acct-count {
+  font-size: 11px;
+  color: #78716c;
+}
+.style-acct-status {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+.style-acct-status.ready {
+  background: #e8f5ee;
+  color: #166534;
+}
+.style-acct-status.stale {
+  background: #fef3c7;
+  color: #92400e;
+}
+.style-acct-status.pending {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+.style-acct-tagline {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #57534e;
+  word-break: break-word;
+}
+.style-acct-tagline.muted {
+  color: #a8a29e;
+}
+.style-acct-learn-btn {
+  flex: 0 0 auto;
+  border: 1px solid #d6d1c8;
+  background: #ffffff;
+  color: #1c1917;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.style-acct-learn-btn:hover:not(:disabled) {
+  border-color: #1c1917;
+  background: #faf9f7;
+}
+.style-acct-learn-btn.learned {
+  color: #57534e;
+}
+.style-acct-learn-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.style-learned-preview {
+  border: 1px solid #e5e2dc;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 6px 10px;
+}
+.style-learned-preview summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #292524;
+  cursor: pointer;
+  user-select: none;
+}
+.style-learned-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.style-learned-card {
+  padding: 8px;
+  border-radius: 6px;
+  background: #faf9f7;
+  border: 1px solid #eceae4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.style-learned-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1c1917;
+}
+.style-learned-row {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #44403c;
+}
+.style-learned-row b {
+  color: #1c1917;
+  font-weight: 600;
+}
+.style-preset-footnote {
+  font-size: 11px;
+  color: #a8a29e;
+}

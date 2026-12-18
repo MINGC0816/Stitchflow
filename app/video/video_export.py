@@ -432,7 +432,9 @@ class VideoExports:
                     fit_duration=True,
                 )
                 spoken_end=voice.speech_end_ms(narration_report)
-                if spoken_end > 0 and plan['duration_ms'] >= 6000 and abs((spoken_end + voice.OUTRO_TAIL_MS) - plan['duration_ms']) >= 500:
+                # Never shrink edited shots when natural speech finishes earlier than the timeline (keep trailing BGM tail);
+                # only expand if speech genuinely runs longer than the timeline so narration is never cut off.
+                if spoken_end > 0 and plan['duration_ms'] >= 6000 and (spoken_end + voice.OUTRO_TAIL_MS) - plan['duration_ms'] >= 500:
                     plan = fit_plan_to_duration(plan, spoken_end + voice.OUTRO_TAIL_MS)
             total=plan['total_frames'];done=0
             shots = plan['shots']
@@ -507,9 +509,8 @@ class VideoExports:
                 if aligned:
                     cues=aligned
             cover_img=None
-            # Ghost-free cover intro for real videos (>= 3s): 0.45s crisp hold + 0.35s silky upward curtain reveal
-            # (100% opaque smoothstep slide-up -> zero alpha ghosting / double-exposure!).
-            # Ultra-short test clips (< 3s) keep a compact 3-frame (0.10s) cover so timing/color tests stay exact.
+            # Crisp 3-frame (0.10s) instant-cut first-frame cover: Douyin/Xiaohongshu grab the exact cover
+            # while viewers jump straight into live footage & voiceover with zero PPT/curtain effect.
             try:
                 from app.video.video_cover import VideoCovers
                 cover_src=VideoCovers(self.projects).render_for_canvas(plan['project_id'],width,height)
@@ -519,17 +520,6 @@ class VideoExports:
             except Exception:
                 cover_img=None
             def _cover_overlay_graph(base_label):
-                if total>=90:
-                    hold_s,slide_s=0.45,0.35
-                    cframes=int(round((hold_s+slide_s)*FPS))
-                    u=f"clip((t-{hold_s:.3f})/{slide_s:.3f},0,1)"
-                    y_expr=f"-{height}*(({u})*({u})*(3-2*({u})))"
-                    return (
-                        f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                        f"crop={width}:{height},setsar=1,format=yuv420p,"
-                        f"loop=loop={cframes-1}:size=1:start=0,setpts=N/{FPS}/TB[cov];"
-                        f"[{base_label}][cov]overlay=x=0:y='{y_expr}':eof_action=pass:shortest=0,format=yuv420p[vout]"
-                    )
                 return (
                     f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
                     f"crop={width}:{height},setsar=1,format=yuv420p[cov];"

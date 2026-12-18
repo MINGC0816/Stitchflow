@@ -4,7 +4,7 @@ import json
 
 from app.production.production_store import uid, now, dumps
 from app.production.production_media import fingerprint
-from app.video.video_project_store import integer, ProjectConflict
+from app.video.video_project_store import integer, ProjectConflict, MAX_MS
 from app.video.video_timing import valid as valid_timing, rate, source_at, slice_selection
 
 
@@ -245,6 +245,217 @@ def retime(shot,start,end,keep):
     shot.update(start_ms=start,end_ms=end,duration_ms=end-start,options=[])
 
 
+def rescale_segments(db,project,new_total):
+    """Proportionally rescale video_script_segments so their sum equals new_total."""
+    segs=project['segments']
+    if not segs:
+        return
+    old_total=sum(s['duration_ms'] for s in segs)
+    if new_total==old_total:
+        return
+    if new_total<len(segs):
+        raise ValueError('总时长不足以保留所有文案段落')
+    cursor=0;elapsed=0
+    for i,s in enumerate(segs):
+        elapsed+=s['duration_ms']
+        if i==len(segs)-1:
+            end=new_total
+        else:
+            min_end=cursor+1
+            max_end=new_total-(len(segs)-1-i)
+            end=max(min_end,min(max_end,round(elapsed*new_total/old_total)))
+        dur=end-cursor
+        db.execute('UPDATE video_script_segments SET duration_ms=? WHERE id=?',(dur,s['id']))
+        s['start_ms']=cursor;s['end_ms']=end;s['duration_ms']=dur
+        cursor=end
+    project['duration_ms']=new_total
+
+
+def _asset_span_bounds(store,db,shots,shot,exclude_ids=None):
+    """Verify shot's asset fingerprint and return (asset, expected_fp, limit_ms, min_src, max_src)."""
+    sel=shot.get('selection')
+    if not sel:
+        return None,None,0,0,0
+    asset=store._asset(db,sel['asset_id'])
+    expected=shot.get('fingerprint') or sel.get('asset',{}).get('fingerprint') or asset['fingerprint']
+    if asset['status']!='ready' or asset['fingerprint']!=expected or fingerprint(store.asset_path(asset['path']))!=expected:
+        raise ProjectConflict('源素材已变化，请重新选择')
+    limit=max(asset['metadata']['duration_ms'],shot.get('source_duration_ms') or 0) if shot.get('fingerprint')==expected else asset['metadata']['duration_ms']
+    skip=set(exclude_ids or ())
+    skip.add(shot['id'])
+    min_src,max_src=0,limit
+    for other in shots:
+        if other['id'] in skip:
+            continue
+        o=other.get('selection')
+        if not o or o['asset_id']!=sel['asset_id']:
+            continue
+        if o['source_end_ms']<=sel['source_start_ms']:
+            min_src=max(min_src,o['source_end_ms'])
+        elif o['source_start_ms']>=sel['source_end_ms']:
+            max_src=min(max_src,o['source_start_ms'])
+    return asset,expected,limit,min_src,max_src
+
+
+def slip_shot(store,db,project,shots,i,body):
+    """Slide [source_start_ms, source_end_ms] inside the original video without changing timeline duration."""
+    shot=shots[i]
+    sel=shot.get('selection')
+    if not sel:
+        raise ValueError('请先选择画面后再滑动内容')
+    _,expected,limit,min_src,max_src=_asset_span_bounds(store,db,shots,shot)
+    src_len=sel['source_end_ms']-sel['source_start_ms']
+    max_start=max_src-src_len
+    if min_src>max_start:
+        raise ValueError('当前镜头已占满原片可用区间，没有可滑动的余量')
+    new_start=integer(body.get('source_start_ms'),'原片入点',min_src,max_start)
+    if new_start==sel['source_start_ms']:
+        return shots
+    sel['source_start_ms']=new_start
+    sel['source_end_ms']=new_start+src_len
+    sel.update(selection_source='manual',candidate_source='library',selected_at=now())
+    shot.update(options=[],plan_id=None,item_id=None,clip_id=None,range_id=None,fingerprint=expected,source_duration_ms=limit)
+    check_source(store,db,shots,shot)
+    validate(shots,project['duration_ms'])
+    return shots
+
+
+def resize_shot(store,db,project,shots,i,body):
+    """Lengthen or shorten one shot using real original source frames.
+    Default mode ('roll_or_ripple'): roll the touching adjacent shot first so total video duration
+    and narration/subtitle sync stay unchanged; if adjacent shot is missing/locked/at limit,
+    absorb what it can and ripple only the remaining delta.
+    Pass mode='ripple' for pure ripple behavior.
+    """
+    shot=shots[i]
+    edge=body.get('edge') or 'right'
+    if edge not in ('left','right'):
+        raise ValueError('拉动方向无效')
+    mode=body.get('mode') or 'roll_or_ripple'
+    if mode not in ('roll_or_ripple','ripple'):
+        raise ValueError('拉动模式无效')
+    old_dur=shot['end_ms']-shot['start_ms']
+    min_dur=min(500,old_dur)
+    new_dur=integer(body.get('duration_ms'),'镜头时长',min_dur,MAX_MS)
+    if new_dur==old_dur:
+        return shots
+    delta=new_dur-old_dur
+
+    # Determine whether the touching adjacent shot can absorb part or all of delta (keeping total duration synced).
+    adj_idx=(i+1) if edge=='right' else (i-1)
+    adj=shots[adj_idx] if (mode!='ripple' and 0<=adj_idx<len(shots) and not shots[adj_idx].get('locked')) else None
+    sel=shot.get('selection')
+    same_asset_adj=bool(adj and sel and adj.get('selection') and adj['selection']['asset_id']==sel['asset_id'])
+
+    # Pre-compute how much adj can shrink (when delta > 0) so same-asset split cuts can roll cleanly into adj.
+    adj_old_dur=(adj['end_ms']-adj['start_ms']) if adj else 0
+    adj_min_dur=min(500,adj_old_dur) if adj else 0
+    adj_max_shrink=max(0,adj_old_dur-adj_min_dur) if adj else 0
+    adj_r=rate(adj['selection'],adj_old_dur) if (adj and adj.get('selection')) else 1.0
+
+    # Validate & compute shot's own new source span [ns, ne].
+    if sel:
+        _,expected,limit,min_src,max_src=_asset_span_bounds(store,db,shots,shot,exclude_ids={adj['id']} if (same_asset_adj and delta>0) else None)
+        if same_asset_adj and delta>0:
+            asel=adj['selection']
+            # Only allow encroaching into adj's shrinkable span on the touching side.
+            if asel['source_end_ms']<=sel['source_start_ms']:
+                shrink_src=round(min(delta,adj_max_shrink)*adj_r)
+                min_src=max(min_src,asel['source_end_ms']-shrink_src)
+            elif asel['source_start_ms']>=sel['source_end_ms']:
+                shrink_src=round(min(delta,adj_max_shrink)*adj_r)
+                max_src=min(max_src,asel['source_start_ms']+shrink_src)
+        r=rate(sel,old_dur)
+        new_src_len=max(1,round(new_dur*r))
+        avail_src=max_src-min_src
+        if new_src_len>avail_src:
+            raise ValueError(f'原始素材最长可拉到 {avail_src/r/1000:.2f} 秒')
+        if edge=='right':
+            ns=sel['source_start_ms']
+            ne=ns+new_src_len
+            if ne>max_src:
+                ne=max_src
+                ns=ne-new_src_len
+        else:
+            ne=sel['source_end_ms']
+            ns=ne-new_src_len
+            if ns<min_src:
+                ns=min_src
+                ne=ns+new_src_len
+        sel['source_start_ms']=ns
+        sel['source_end_ms']=ne
+        sel['playback_rate']=(ne-ns)/new_dur
+        sel.update(selection_source='manual',candidate_source='library',selected_at=now())
+        shot.update(options=[],plan_id=None,item_id=None,clip_id=None,range_id=None,fingerprint=expected,source_duration_ms=limit)
+
+    # Compute exact roll_delta absorbed by adj (0 when mode=='ripple' or adj unavailable/locked).
+    roll_delta=0
+    if adj is not None:
+        if delta>0:
+            roll_delta=min(delta,adj_max_shrink)
+        else:
+            # Shot shortened (delta < 0) -> adj grows by -roll_delta on its touching edge.
+            asel=adj.get('selection')
+            if not asel:
+                roll_delta=delta
+            else:
+                try:
+                    _,adj_exp,adj_lim,adj_min_src,adj_max_src=_asset_span_bounds(store,db,shots,adj)
+                    if edge=='right':
+                        # adj is shots[i+1], growing its LEFT edge (source_start decreases toward adj_min_src).
+                        avail_grow_src=max(0,asel['source_start_ms']-adj_min_src)
+                    else:
+                        # adj is shots[i-1], growing its RIGHT edge (source_end increases toward adj_max_src).
+                        avail_grow_src=max(0,adj_max_src-asel['source_end_ms'])
+                    max_grow=int(avail_grow_src//adj_r) if adj_r>0 else 0
+                    roll_delta=-min(-delta,max_grow)
+                except (ProjectConflict,ValueError):
+                    roll_delta=0
+
+    ripple_delta=delta-roll_delta
+    new_total=project['duration_ms']+ripple_delta
+    if new_total<max(len(project['segments']),500) or new_total>MAX_MS:
+        raise ValueError('调整后成片总时长超出允许范围')
+
+    # Apply roll to adjacent shot (keeping its non-touching source edge fixed).
+    if adj is not None and roll_delta!=0:
+        adj_new_dur=adj_old_dur-roll_delta
+        asel=adj.get('selection')
+        if asel:
+            _,adj_exp,adj_lim,_,_=_asset_span_bounds(store,db,shots,adj)
+            adj_src_len=max(1,round(adj_new_dur*adj_r))
+            if edge=='right':
+                # adj is shots[i+1]: keep out-point fixed, move in-point.
+                asel['source_start_ms']=asel['source_end_ms']-adj_src_len
+            else:
+                # adj is shots[i-1]: keep in-point fixed, move out-point.
+                asel['source_end_ms']=asel['source_start_ms']+adj_src_len
+            asel['playback_rate']=(asel['source_end_ms']-asel['source_start_ms'])/adj_new_dur
+            asel.update(selection_source='manual',candidate_source='library',selected_at=now())
+            adj.update(options=[],plan_id=None,item_id=None,clip_id=None,range_id=None,fingerprint=adj_exp,source_duration_ms=adj_lim)
+        if edge=='right':
+            adj['start_ms']+=roll_delta
+            adj['duration_ms']=adj_new_dur
+        else:
+            adj['end_ms']-=roll_delta
+            adj['duration_ms']=adj_new_dur
+            shot['start_ms']-=roll_delta
+
+    # Apply final timeline coordinates to shot and ripple any remaining delta to shots[i+1:].
+    shot['end_ms']=shot['start_ms']+new_dur
+    shot['duration_ms']=new_dur
+    if ripple_delta!=0:
+        for other in shots[i+1:]:
+            other['start_ms']+=ripple_delta
+            other['end_ms']+=ripple_delta
+
+    check_source(store,db,shots,shot)
+    if adj is not None and roll_delta!=0:
+        check_source(store,db,shots,adj)
+    validate(shots,new_total)
+    return shots
+
+
 def delete_shot(store,db,shots,i):
     """Remove a shot; a neighbour grows over its time (left first, then right)."""
     if len(shots)<2:raise ValueError('至少保留一个镜头')
@@ -312,6 +523,8 @@ def edit(store,db,project,body):
     if shot.get('locked'):raise ProjectConflict('镜头已锁定，请先解锁后编辑')
     i=shots.index(shot)
     if op=='shot_delete':return delete_shot(store,db,shots,i),None
+    if op=='shot_resize':return resize_shot(store,db,project,shots,i,body),None
+    if op=='shot_slip':return slip_shot(store,db,project,shots,i,body),None
     if op=='shot_move':return move_shot(shots,i,body.get('direction'),body.get('to_index')),None
     if op=='shot_speed':return set_speed(store,db,shots,shot,body.get('rate')),None
     if op=='shot_privacy':

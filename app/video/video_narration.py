@@ -32,6 +32,8 @@ except ImportError:
 _LOCAL_TTS_LOCK = threading.Lock()
 _PREVIEW_BUILD_LOCKS = {}
 _PREVIEW_BUILD_LOCKS_GUARD = threading.Lock()
+_MEASURE_CACHE = {}
+_MEASURE_CACHE_LOCK = threading.Lock()
 
 
 def _preview_key_lock(key):
@@ -85,7 +87,7 @@ REF_MIN_TEMPO = 0.80              # calibrated on auditioned Sample B: crisp, wa
 FILL = .96                        # target share of each slot that speech occupies
 COMMA_PAUSE_MS = 180              # used only by edge engine when clauses are synthesized separately
 SENTENCE_PAUSE_MS = 300           # crisp natural human breath between complete sentences (0.30s)
-INTRO_LEAD_MS = 800               # silent 0.80s cover hold (0.45s) + curtain reveal (0.35s) before voice/subtitles enter
+INTRO_LEAD_MS = 150               # crisp 0.15s breath right after 3-frame (0.10s) instant-cut cover before voice enters
 OUTRO_TAIL_MS = 350               # short breathing room after final word before video ends
 # Trim leading/trailing dead air at -38dB (cleanly removes clone noise-floor lead/tail while preserving soft endings).
 SILENCE_TRIM_FILTER = (
@@ -291,6 +293,134 @@ def speech_end_ms(report):
     return max((int(r.get('spoken_end_ms') or 0) for r in (report or [])), default=0)
 
 
+def _trimmed_duration_ms(src_clip, cache_dir):
+    """Measure trimmed natural duration of a cached TTS wav, with sidecar cache so repeat queries are <1ms."""
+    src_clip = Path(src_clip)
+    key = hashlib.sha256(json.dumps(['trimdur-v1', src_clip.name, SILENCE_TRIM_FILTER], ensure_ascii=False).encode()).hexdigest()[:24]
+    meta_path = Path(cache_dir) / f'trimdur-{key}.json'
+    if meta_path.is_file():
+        try:
+            val = int(json.loads(meta_path.read_text(encoding='utf-8')).get('duration_ms') or 0)
+            if val >= 150:
+                return val
+        except Exception:
+            pass
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='dur-', dir=str(cache_dir)) as tmp:
+        trimmed = trim_silence(src_clip, Path(tmp) / 'trim.wav')
+        dur = max(150, int(duration_ms(trimmed)))
+    try:
+        tmp_meta = _unique_part(meta_path)
+        tmp_meta.write_text(json.dumps({'duration_ms': dur}), encoding='utf-8')
+        tmp_meta.replace(meta_path)
+    except OSError:
+        pass
+    return dur
+
+
+def measure_segments(parts, root, *, settings=None):
+    """Synthesize (with full narration_cache reuse) and measure exact natural speaking durations
+    for `parts` using the active cloned Qwen3-TTS voice.
+
+    Returns `(seg_durs_ms, total_ms)` matching `build(..., fit_duration=True)` to the millisecond,
+    or `None` if local Qwen3-TTS is unavailable or fails.
+    """
+    if not parts:
+        return None
+    root = Path(root)
+    qwen = settings or local_settings(root)
+    py_path = Path(qwen.get('python') or '')
+    model_dir = Path(qwen.get('model_dir') or '')
+    if not py_path.is_file() or not model_dir.exists():
+        return None
+
+    norm_parts = [str(p or '') for p in parts]
+    cache_key = ('measure-v1', tuple(voice_cache_identity(qwen)), tuple(norm_parts))
+    with _MEASURE_CACHE_LOCK:
+        hit = _MEASURE_CACHE.get(cache_key)
+    if hit is not None:
+        return list(hit[0]), int(hit[1])
+
+    non_empty = [(i, p.strip()) for i, p in enumerate(norm_parts) if p.strip()]
+    if not non_empty:
+        return None
+
+    cache_dir = root / 'narration_cache'
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    raw_items = [dict(n=idx, text=txt) for idx, txt in non_empty]
+    groups = _group_sentences(raw_items)
+    sentence_texts = [''.join(item['text'] for item in group) for group in groups]
+    try:
+        local = local_clips(cache_dir, list(dict.fromkeys(sentence_texts)), qwen)
+    except Exception:
+        return None
+
+    raw_durs = []
+    for sentence_text in sentence_texts:
+        src_clip = local.get(sentence_text)
+        if not src_clip or not Path(src_clip).is_file():
+            return None
+        raw_durs.append(_trimmed_duration_ms(src_clip, cache_dir))
+
+    # Match build(..., fit_duration=True) pacing constants exactly.
+    n_groups = len(groups)
+    est_raw_total = sum(raw_durs) + SENTENCE_PAUSE_MS * max(0, n_groups - 1)
+    is_real_video = est_raw_total >= 5000
+    lead_ms = INTRO_LEAD_MS if is_real_video else 0
+    pause_ms = SENTENCE_PAUSE_MS if is_real_video else min(160, SENTENCE_PAUSE_MS)
+
+    group_durs = []
+    for sentence_text, nat_ms in zip(sentence_texts, raw_durs):
+        if is_real_video:
+            ch = _spoken_chars(sentence_text)
+            raw_cps = ch / max(0.25, nat_ms / 1000.0)
+            tempo = max(MIN_TEMPO, TARGET_MAX_CPS / raw_cps) if (ch >= 4 and raw_cps > TARGET_MAX_CPS) else 1.0
+        else:
+            tempo = 1.0
+        group_durs.append(max(200, round(nat_ms / tempo)))
+
+    outro_ms = OUTRO_TAIL_MS if is_real_video else 0
+    total_ms = lead_ms + sum(group_durs) + pause_ms * max(0, n_groups - 1) + outro_ms
+
+    # Distribute each group's exact time span across its constituent parts so sum(seg_durs) == total_ms.
+    seg_durs = [0] * len(norm_parts)
+    for gi, (group, g_dur) in enumerate(zip(groups, group_durs)):
+        extra_before = lead_ms if gi == 0 else 0
+        extra_after = outro_ms if gi == n_groups - 1 else pause_ms
+        slot_total = extra_before + g_dur + extra_after
+        if len(group) == 1:
+            seg_durs[group[0]['n']] = slot_total
+        else:
+            weights = [_clause_weight(item['text']) for item in group]
+            w_sum = sum(weights) or 1.0
+            assigned = 0
+            for k, (item, w) in enumerate(zip(group, weights)):
+                if k == len(group) - 1:
+                    d = max(100, slot_total - assigned)
+                else:
+                    d = max(100, round(g_dur * (w / w_sum)) + (extra_before if k == 0 else 0))
+                seg_durs[item['n']] = d
+                assigned += d
+
+    # Ensure any blank part gets minimal 1ms and exact total matches total_ms.
+    for idx in range(len(seg_durs)):
+        if seg_durs[idx] <= 0:
+            seg_durs[idx] = 100
+    diff = total_ms - sum(seg_durs)
+    if diff != 0:
+        last_idx = non_empty[-1][0]
+        if seg_durs[last_idx] + diff >= 100:
+            seg_durs[last_idx] += diff
+        else:
+            total_ms = sum(seg_durs)
+
+    with _MEASURE_CACHE_LOCK:
+        if len(_MEASURE_CACHE) > 256:
+            _MEASURE_CACHE.clear()
+        _MEASURE_CACHE[cache_key] = (tuple(seg_durs), int(total_ms))
+    return seg_durs, int(total_ms)
+
+
 def _align_cache_path(cache, src_clip, text):
     key = hashlib.sha256(json.dumps(['align-v1', Path(src_clip).name, SILENCE_TRIM_FILTER, text], ensure_ascii=False).encode()).hexdigest()[:32]
     return Path(cache) / f'align-{key}.json'
@@ -424,20 +554,34 @@ def build(segments, cache, work, voice=VOICE, engine=ENGINE, *, settings=None, f
         flow_paced = lead_ms + sum_paced + pause_ms * max(0, n_groups - 1)
         flow_natural = lead_ms + sum_natural + pause_ms * max(0, n_groups - 1)
 
-        # Decide continuous pacing across the whole script: calm human speed, natural breaths, zero duration cap.
-        if fit_duration and total >= 6000:
-            # Export / Jianying on real videos: NEVER squeeze or rush natural speech into an artificial duration limit!
-            # Video duration automatically adapts (shorter OR longer) to match the exact natural human speech duration.
+        # Decide continuous pacing across the whole script: calm human speed, natural breaths, zero silent tail.
+        if fit_duration and total >= 6000 and (flow_paced + OUTRO_TAIL_MS) > total:
+            # Natural speech genuinely runs longer than the timeline: expand audio+video so narration is never cut off.
             effective_total = flow_paced + OUTRO_TAIL_MS
             tempos = base_tempos
             gap_ms = pause_ms
         elif flow_paced <= total:
-            spare = total - lead_ms - sum_paced - (OUTRO_TAIL_MS if total >= 6000 else 0)
+            # Timeline is equal to or longer than natural speech: NEVER leave dead silent tail at the end!
+            # 1) Distribute spare cleanly across natural inter-sentence breaths (up to 560ms).
+            # 2) If meaningful spare remains on real videos (>= 6s), gently ease tempo within [0.88, 1.0]
+            #    so the final sentence lands naturally right before OUTRO_TAIL_MS without shortening any shots.
+            target_end = total - (OUTRO_TAIL_MS if total >= 6000 else 0)
+            spare = max(0, target_end - lead_ms - sum_paced)
             if n_groups > 1:
-                gap_ms = max(240, min(460, spare // (n_groups - 1)))
+                gap_ms = max(240, min(560, spare // (n_groups - 1)))
             else:
                 gap_ms = 0
-            tempos = base_tempos
+            speech_budget = max(500, target_end - lead_ms - gap_ms * max(0, n_groups - 1))
+            if total >= 6000 and speech_budget > sum_paced + 350:
+                slow_factor = max(0.88, sum_paced / speech_budget)
+                tempos = [max(0.88, t * slow_factor) for t in base_tempos]
+                sum_slowed = sum(round(p['natural'] / t) for p, t in zip(prepared, tempos))
+                if n_groups > 1:
+                    rem_spare = max(0, target_end - lead_ms - sum_slowed)
+                    gap_ms = max(pause_ms, min(720, rem_spare // (n_groups - 1)))
+            else:
+                tempos = base_tempos
+            effective_total = total
         elif total >= 6000 and flow_natural <= total:
             # 1.0x fits inside total, while full base_tempos slightly exceeds total:
             # blend gently so we slow down as much as the timeline budget allows without truncating!
@@ -646,14 +790,17 @@ def mix_args(video, narration, music, total_ms):
     """FFmpeg args muxing narration (+ a soft music bed gently ducked under voice) into video."""
     seconds = f'{total_ms / 1000:.3f}'
     args = [binary('ffmpeg'), '-nostdin', '-v', 'error', '-y', '-i', str(video), '-i', str(narration)]
-    voice = f'[1:a]loudnorm=I={VOICE_LUFS}:TP=-1.5:LRA=11,aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,asetpts=N/SR/TB'
+    voice = (
+        f'[1:a]loudnorm=I={VOICE_LUFS}:TP=-1.5:LRA=11,aresample={SAMPLE_RATE},'
+        f'aformat=channel_layouts=stereo,apad=whole_dur={seconds},atrim=0:{seconds},asetpts=N/SR/TB'
+    )
     if music:
         music_inputs, bed = music_bed(music, total_ms, 2)
         args += music_inputs
         graph = (f'{bed};{voice},asplit=2[v][key];[m][key]{MUSIC_DUCK}[duck];'
                  f'[v][duck]amix=inputs=2:normalize=0,alimiter=limit=0.95,atrim=0:{seconds},asetpts=N/SR/TB[a]')
     else:
-        graph = f'{voice},apad=whole_dur={seconds},atrim=0:{seconds},asetpts=N/SR/TB[a]'
+        graph = f'{voice}[a]'
     return args + ['-filter_complex', graph, '-map', '0:v:0', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
                    '-ar', str(SAMPLE_RATE), '-ac', '2', '-t', seconds, '-movflags', '+faststart']
 
@@ -662,7 +809,7 @@ def _preview_cache_paths(root, segments, total_ms, engine=ENGINE, voice=VOICE):
     root = Path(root)
     music = background_track(root / 'bgm')
     qwen = local_settings(root)
-    settings = ['flow-v9-aligned', engine, voice, *voice_cache_identity(qwen), INTRO_LEAD_MS, VOICE_LUFS, MUSIC_LUFS, MUSIC_DUCK, total_ms,
+    settings = ['flow-v10-no-tail', engine, voice, *voice_cache_identity(qwen), INTRO_LEAD_MS, VOICE_LUFS, MUSIC_LUFS, MUSIC_DUCK, total_ms,
                 [(s['start_ms'], s['end_ms'], (s.get('text') or '').strip()) for s in segments],
                 [music.name, music.stat().st_size] if music else None]
     key = hashlib.sha256(json.dumps(settings, ensure_ascii=False).encode()).hexdigest()[:32]

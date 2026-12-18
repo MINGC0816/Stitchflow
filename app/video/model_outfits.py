@@ -112,6 +112,9 @@ DEFAULT_BGM_FILE = '00_T12轻奢律动吉他.wav'
 scan_lock = threading.Lock()
 media_lock = threading.RLock()
 export_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='model-outfit-export')
+_active_exports: set[str] = set()
+_active_exports_lock = threading.Lock()
+_recovered_orphans = False
 
 
 def _ensure_dirs():
@@ -187,6 +190,19 @@ def connect() -> sqlite3.Connection:
     ):
         if col not in existing_cols:
             db.execute(f'ALTER TABLE assets ADD COLUMN {col} {ddl}')
+    global _recovered_orphans
+    if not _recovered_orphans:
+        with _active_exports_lock:
+            if not _recovered_orphans:
+                _recovered_orphans = True
+                stale = db.execute("SELECT id FROM projects WHERE export_status='running'").fetchall()
+                stale_ids = [r['id'] for r in stale if r['id'] not in _active_exports]
+                if stale_ids:
+                    db.executemany(
+                        "UPDATE projects SET export_status='failed', export_stage=?, export_error=?, updated_at=? WHERE id=?",
+                        [('上次渲染因服务重启中断，请重新点击渲染成片', '服务重启导致后台渲染中断，请重新点击渲染成片', now(), sid) for sid in stale_ids],
+                    )
+                    db.commit()
     return db
 
 
@@ -428,11 +444,7 @@ def scan() -> dict:
                 orient = 'landscape' if w > h else 'portrait'
                 u0, u1 = _usable_window(dur_ms)
                 too_short = 1 if dur_ms < MIN_USABLE_MS else 0
-                if too_short:
-                    good_ivs, cold_ratio, color_abnormal = [], 0.0, 0
-                else:
-                    good_ivs, cold_ratio = _detect_normal_color_intervals(path, u0, u1)
-                    color_abnormal = 1 if not good_ivs else 0
+                good_ivs, cold_ratio, color_abnormal = [], 0.0, 0
                 sha = _sha256_file(path)
                 ts = now()
                 if prev:
@@ -582,7 +594,7 @@ def _build_catalog_payload() -> dict:
         s = store_summary[it['store']]
         cat = it['category']
         s[cat] = s.get(cat, 0) + 1
-        usable = (not it['too_short']) and (not it['is_duplicate']) and (not it.get('color_abnormal'))
+        usable = (not it['too_short']) and (not it['is_duplicate'])
         if usable:
             s[f'usable_{cat}'] = s.get(f'usable_{cat}', 0) + 1
         if cat == 'model_tryon' and it['shoot_date']:
@@ -808,29 +820,44 @@ def _load_pools(store: str, shoot_date: str) -> tuple[list[dict], list[dict], li
         m_rows = db.execute(
             '''SELECT * FROM assets
                WHERE store=? AND category='model_tryon' AND shoot_date=?
-                 AND too_short=0 AND is_duplicate=0 AND color_abnormal=0
+                 AND too_short=0 AND is_duplicate=0
                ORDER BY filename ASC''',
             (store, shoot_date),
         ).fetchall()
         d_rows = db.execute(
             '''SELECT * FROM assets
                WHERE store=? AND category='store_daily'
-                 AND too_short=0 AND is_duplicate=0 AND color_abnormal=0
+                 AND too_short=0 AND is_duplicate=0
                ORDER BY filename ASC''',
             (store,),
         ).fetchall()
         b_rows = db.execute(
             '''SELECT * FROM assets
                WHERE store=? AND category='customer_browse'
-                 AND too_short=0 AND is_duplicate=0 AND color_abnormal=0
+                 AND too_short=0 AND is_duplicate=0
                ORDER BY filename ASC''',
             (store,),
         ).fetchall()
     return [dict(r) for r in m_rows], [dict(r) for r in d_rows], [dict(r) for r in b_rows]
 
 
-def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't12_fast', seed: int | None = None) -> tuple[list[dict], int]:
-    """Generate randomized T12Label-style shot sequence combining date model try-ons + store B-roll."""
+BROLL_CATEGORIES = {'store_daily', 'customer_browse'}
+
+
+def plan_shots(
+    store: str,
+    shoot_date: str,
+    target_total_ms: int,
+    pace: str = 't12_fast',
+    seed: int | None = None,
+    include_bookends: bool = True,
+) -> tuple[list[dict], int]:
+    """Generate randomized T12Label-style shot sequence combining date model try-ons + store B-roll.
+
+    When `include_bookends=True` and store B-roll (`store_daily` / `customer_browse`) is available,
+    both the opening and closing bookends are composed of `store_daily` + `customer_browse` clips,
+    framing the central `model_tryon` showcase cleanly.
+    """
     p = PACE_PRESETS.get(pace, PACE_PRESETS['t12_fast'])
     seed_val = int(seed) if seed is not None else random.SystemRandom().randint(100000, 999999999)
     rng = random.Random(seed_val)
@@ -866,10 +893,10 @@ def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't
     b_deck = _make_deck(browse_pool)
     m_idx = d_idx = b_idx = 0
     used_ranges: dict[str, list[tuple[int, int]]] = {}
-    shots: list[dict] = []
 
-    def _draw(kind: str, last_aid: str) -> dict | None:
+    def _draw(kind: str, last_aid: str, avoid_aids: set[str] | None = None) -> dict | None:
         nonlocal m_deck, d_deck, b_deck, m_idx, d_idx, b_idx
+        avoid = avoid_aids or set()
         if kind == 'model_tryon' and m_deck:
             for _ in range(len(m_deck) + 1):
                 if m_idx >= len(m_deck):
@@ -877,7 +904,7 @@ def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't
                     m_idx = 0
                 cand = m_deck[m_idx]
                 m_idx += 1
-                if cand['id'] != last_aid or len(model_pool) == 1:
+                if (cand['id'] != last_aid and cand['id'] not in avoid) or len(model_pool) == 1:
                     return cand
             return m_deck[0]
         if kind == 'store_daily' and d_deck:
@@ -887,7 +914,7 @@ def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't
                     d_idx = 0
                 cand = d_deck[d_idx]
                 d_idx += 1
-                if cand['id'] != last_aid or len(daily_pool) == 1:
+                if (cand['id'] != last_aid and cand['id'] not in avoid) or len(daily_pool) == 1:
                     return cand
             return d_deck[0]
         if kind == 'customer_browse' and b_deck:
@@ -897,7 +924,7 @@ def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't
                     b_idx = 0
                 cand = b_deck[b_idx]
                 b_idx += 1
-                if cand['id'] != last_aid or len(browse_pool) == 1:
+                if (cand['id'] != last_aid and cand['id'] not in avoid) or len(browse_pool) == 1:
                     return cand
             return b_deck[0]
         return None
@@ -907,37 +934,74 @@ def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't
     has_browse = bool(browse_pool)
     has_broll = has_daily or has_browse
 
-    acc_ms = 0
+    def _bookend_kinds(is_opening: bool) -> list[str]:
+        if not has_broll or not include_bookends or target_total_ms < 4500:
+            return []
+        avail = ([ 'store_daily' ] if has_daily else []) + ([ 'customer_browse' ] if has_browse else [])
+        return [rng.choice(avail)]
+
+    # 1. Opening bookends: store_daily + customer_browse
+    opening_shots: list[dict] = []
+    opening_aids: set[str] = set()
+    for kind in _bookend_kinds(True):
+        last_aid = opening_shots[-1]['asset_id'] if opening_shots else ''
+        asset = _draw(kind, last_aid)
+        if not asset:
+            continue
+        dur = rng.randint(min(p['max_ms'], p['min_ms'] + 150), p['max_ms'])
+        s0, s1, safe_e = _pick_clip_slice(asset, dur, used_ranges, rng)
+        used_ranges.setdefault(asset['id'], []).append((s0, s1))
+        opening_aids.add(asset['id'])
+        opening_shots.append(_make_shot(asset, s0, s1, '开场定调', safe_end_ms=safe_e))
+
+    # 2. Reserve closing bookends: customer_browse + store_daily (distinct from opening whenever pool permits)
+    closing_shots: list[dict] = []
+    closing_aids: set[str] = set()
+    for kind in _bookend_kinds(False):
+        last_aid = closing_shots[-1]['asset_id'] if closing_shots else ''
+        pool_len = len(daily_pool) if kind == 'store_daily' else len(browse_pool)
+        avoid = opening_aids if pool_len > len(opening_aids) + 1 else set()
+        asset = _draw(kind, last_aid, avoid_aids=avoid)
+        if not asset:
+            continue
+        dur = rng.randint(min(p['max_ms'], p['min_ms'] + 150), p['max_ms'] + 150)
+        s0, s1, safe_e = _pick_clip_slice(asset, dur, used_ranges, rng)
+        used_ranges.setdefault(asset['id'], []).append((s0, s1))
+        closing_aids.add(asset['id'])
+        closing_shots.append(_make_shot(asset, s0, s1, '氛围收尾', safe_end_ms=safe_e))
+
+    opening_ms = sum(int(s['duration_ms']) for s in opening_shots)
+    closing_ms = sum(int(s['duration_ms']) for s in closing_shots)
+    mid_target = max(0, target_total_ms - opening_ms - closing_ms)
+
+    # 3. Middle body: model_tryon showcase with light B-roll interleaving, cleanly framing between bookends
+    middle_shots: list[dict] = []
+    mid_acc = 0
     model_streak = 0
     broll_toggle = rng.randint(0, 1)
-    next_broll_after = rng.randint(2, 3)
+    # Keep ~72% model / ~28% B-roll overall with 1 opening + 1 closing B-roll bookend
+    next_broll_after = rng.randint(3, 4) if (opening_shots and closing_shots) else rng.randint(2, 3)
+    first_close_aid = closing_shots[0]['asset_id'] if closing_shots else ''
+    max_mid_shots = max(1, 85 - len(opening_shots) - len(closing_shots))
 
-    while acc_ms < target_total_ms - 350:
-        rem = target_total_ms - acc_ms
-        is_first = len(shots) == 0
-        is_closing = rem <= p['max_ms'] + 550
-        last_aid = shots[-1]['asset_id'] if shots else ''
+    while mid_acc < mid_target - 350 and len(middle_shots) < max_mid_shots:
+        rem = mid_target - mid_acc
+        is_mid_first = len(middle_shots) == 0
+        is_mid_last = rem <= p['max_ms'] + 650
+        last_aid = middle_shots[-1]['asset_id'] if middle_shots else (opening_shots[-1]['asset_id'] if opening_shots else '')
 
-        # Choose category following T12Label 72% model / 28% B-roll interleaving
-        if is_first:
-            if has_model and (not has_broll or rng.random() < 0.68):
-                kind = 'model_tryon'
-            else:
-                kind = 'store_daily' if (has_daily and (not has_browse or rng.random() < 0.65)) else 'customer_browse'
-        elif is_closing:
-            if has_model and (not has_broll or rng.random() < 0.65):
-                kind = 'model_tryon'
-            else:
-                kind = 'store_daily' if has_daily else ('customer_browse' if has_browse else 'model_tryon')
+        if has_model and (is_mid_first or (is_mid_last and closing_shots)):
+            kind = 'model_tryon'
+            model_streak += 1
         elif has_model and has_broll:
-            if model_streak >= next_broll_after:
+            if model_streak >= next_broll_after and not (closing_shots and rem <= p['max_ms'] * 2):
                 if has_daily and has_browse:
                     kind = 'store_daily' if (broll_toggle % 2 == 0) else 'customer_browse'
                     broll_toggle += 1
                 else:
                     kind = 'store_daily' if has_daily else 'customer_browse'
                 model_streak = 0
-                next_broll_after = rng.randint(2, 4)
+                next_broll_after = rng.randint(3, 4) if (opening_shots and closing_shots) else rng.randint(2, 4)
             else:
                 kind = 'model_tryon'
                 model_streak += 1
@@ -950,65 +1014,73 @@ def plan_shots(store: str, shoot_date: str, target_total_ms: int, pace: str = 't
             else:
                 kind = 'store_daily' if has_daily else 'customer_browse'
 
-        asset = _draw(kind, last_aid)
+        avoid = {first_close_aid} if (is_mid_last and first_close_aid) else None
+        asset = _draw(kind, last_aid, avoid_aids=avoid)
         if not asset:
-            # fallback any pool
             asset = _draw('model_tryon', last_aid) or _draw('store_daily', last_aid) or _draw('customer_browse', last_aid)
         if not asset:
             break
 
-        if is_closing:
-            dur = max(1100, min(rem, p['max_ms'] + 550))
-        elif is_first:
-            dur = rng.randint(min(p['max_ms'], p['min_ms'] + 250), p['max_ms'])
+        if is_mid_last:
+            dur = max(1000, min(rem, p['max_ms'] + 450))
+        elif kind != 'model_tryon':
+            dur = rng.randint(p['min_ms'], int((p['min_ms'] + p['max_ms']) * 0.55))
         else:
-            # Slight organic jitter matching real T12Label rhythm (shorter on B-roll, varied on model)
-            if kind != 'model_tryon':
-                dur = rng.randint(p['min_ms'], int((p['min_ms'] + p['max_ms']) * 0.55))
-            else:
-                dur = rng.randint(p['min_ms'], p['max_ms'])
-            if rem - dur < 1000:
+            dur = rng.randint(p['min_ms'], p['max_ms'])
+            if rem - dur < 950:
                 dur = rem
 
         s0, s1, safe_e = _pick_clip_slice(asset, dur, used_ranges, rng)
         used_ranges.setdefault(asset['id'], []).append((s0, s1))
-        role = '开场定调' if is_first else ('氛围收尾' if is_closing else CATEGORY_LABELS.get(asset['category'], '画面'))
-        shots.append(_make_shot(asset, s0, s1, role, safe_end_ms=safe_e))
-        acc_ms += (s1 - s0)
-        if len(shots) >= 85:
-            break
+        role = CATEGORY_LABELS.get(asset['category'], '画面')
+        middle_shots.append(_make_shot(asset, s0, s1, role, safe_end_ms=safe_e))
+        mid_acc += (s1 - s0)
 
-    # Fix last shot role label
+    shots = opening_shots + middle_shots + closing_shots
     if len(shots) >= 2:
-        shots[-1]['role_label'] = '氛围收尾'
+        if not opening_shots:
+            shots[0]['role_label'] = '开场定调'
+        if not closing_shots:
+            shots[-1]['role_label'] = '氛围收尾'
     return shots, seed_val
 
 
 def _align_shots_to_duration(shots: list[dict], target_ms: int, store: str, shoot_date: str, pace: str, seed: int) -> list[dict]:
-    """Adjust shot list cleanly so total video duration matches exact Qwen3-TTS spoken duration."""
+    """Adjust shot list cleanly so total video duration matches exact Qwen3-TTS spoken duration,
+    while preserving opening & closing B-roll (`store_daily` / `customer_browse`) bookends.
+    """
     if not shots:
         new_shots, _ = plan_shots(store, shoot_date, target_ms, pace=pace, seed=seed)
         return new_shots
 
     p = PACE_PRESETS.get(pace, PACE_PRESETS['t12_fast'])
     cur = [dict(s) for s in shots]
+
+    # Detect protected opening & closing B-roll bookends (1 each) so trims/extends happen in the middle
+    head_len = 1 if (len(cur) >= 4 and cur[0].get('category') in BROLL_CATEGORIES) else 0
+    tail_len = 1 if (len(cur) >= 4 and cur[-1].get('category') in BROLL_CATEGORIES) else 0
+    if head_len + tail_len >= len(cur) - 1:
+        head_len = tail_len = 0
+
     total = sum(int(s['duration_ms']) for s in cur)
 
-    # Case 1: Need to shorten
-    while total > target_ms + 300 and len(cur) > 2:
+    # Case 1: Need to shorten — pop from middle right before closing B-roll tail
+    while total > target_ms + 300 and len(cur) > max(2, head_len + tail_len + 1):
         excess = total - target_ms
-        last = cur[-1]
-        if int(last['duration_ms']) <= excess + 500:
-            total -= int(last['duration_ms'])
-            cur.pop()
+        pop_idx = len(cur) - tail_len - 1
+        if pop_idx < head_len:
+            break
+        cand = cur[pop_idx]
+        if int(cand['duration_ms']) <= excess + 500:
+            total -= int(cand['duration_ms'])
+            cur.pop(pop_idx)
         else:
             break
 
-    # Fine-tune last shot or proportionally trim
+    # Fine-tune proportionally across shots down to min 950ms
     total = sum(int(s['duration_ms']) for s in cur)
     if total > target_ms:
         excess = total - target_ms
-        # Try trimming proportionally across shots down to min 950ms
         for s in reversed(cur):
             if excess <= 0:
                 break
@@ -1036,15 +1108,17 @@ def _align_shots_to_duration(shots: list[dict], target_ms: int, store: str, shoo
                 s['duration_ms'] = int(s['duration_ms']) + add
                 deficit -= add
 
-    # If still short, append fresh shots from store pool
+    # If still short, insert fresh middle shots right before closing B-roll tail
     total = sum(int(s['duration_ms']) for s in cur)
     if total < target_ms - 200:
-        extra, _ = plan_shots(store, shoot_date, target_ms - total, pace=pace, seed=seed + 7919)
-        if cur and extra and extra[0]['asset_id'] == cur[-1]['asset_id'] and len(extra) > 1:
+        extra, _ = plan_shots(store, shoot_date, target_ms - total, pace=pace, seed=seed + 7919, include_bookends=False)
+        insert_idx = len(cur) - tail_len
+        prev_aid = cur[insert_idx - 1]['asset_id'] if insert_idx > 0 else ''
+        if extra and prev_aid and extra[0]['asset_id'] == prev_aid and len(extra) > 1:
             extra = extra[1:] + extra[:1]
         for s in extra:
             s['role_label'] = CATEGORY_LABELS.get(s['category'], '画面')
-            cur.append(s)
+        cur[insert_idx:insert_idx] = extra
 
     # Final exact trim on last shot so sum == target_ms within +-50ms
     total = sum(int(s['duration_ms']) for s in cur)
@@ -1062,8 +1136,10 @@ def _align_shots_to_duration(shots: list[dict], target_ms: int, store: str, shoo
             cur[-1]['duration_ms'] = int(cur[-1]['duration_ms']) + add
 
     if len(cur) >= 2:
-        cur[0]['role_label'] = '开场定调'
-        cur[-1]['role_label'] = '氛围收尾'
+        for i in range(max(1, head_len)):
+            cur[i]['role_label'] = '开场定调'
+        for i in range(1, max(1, tail_len) + 1):
+            cur[-i]['role_label'] = '氛围收尾'
     return cur
 
 
@@ -1128,6 +1204,169 @@ def _save_cover_config(pid: str, cfg: dict):
 
 
 COVERS = ModelOutfitCovers(ORIGINALS, CACHE / 'covers', get_project_dict, _save_cover_config)
+
+
+def export_jianying_package(pid: str, work_dir: Path, name: str | None = None, use_preview: bool = False) -> tuple[Path, dict]:
+    """Package an editable multi-track Jianying Pro draft for a 模特穿搭 project:
+    muted deduplicated video clips + Qwen3-TTS narration + BGM + editable subtitles + cover.
+    Does not alter existing MP4 export output.
+    """
+    from app.video import video_jianying
+
+    proj = get_project_dict(pid)
+    shots = proj.get('shots') or []
+    if not shots:
+        raise ValueError('当前任务没有可用画面镜头，无法导出到剪映')
+
+    script_text = str(proj.get('script_text') or '').strip()
+    narration_wav: Path | None = None
+    cues: list[dict] = []
+    aligned_shots = [dict(s) for s in shots]
+    voice_tmp = work_dir / '_voice_tmp'
+
+    if script_text:
+        try:
+            voice_tmp.mkdir(parents=True, exist_ok=True)
+            sents = _split_script_sentences(script_text)
+            segs = []
+            cursor = 0
+            for idx, s in enumerate(sents):
+                c = max(1, len(re.sub(r'[\s\W_]+', '', s)))
+                dur = max(900, int(round(c / 4.35 * 1000)) + 260)
+                segs.append({'id': f's{idx+1:03d}', 'text': s, 'start_ms': cursor, 'end_ms': cursor + dur})
+                cursor += dur
+            narration_wav, report = voice.build(
+                segs,
+                TTS_CACHE,
+                voice_tmp,
+                engine='qwen3',
+                settings=voice.local_settings(PROJECT_ROOT / 'data/production'),
+                fit_duration=True,
+            )
+            spoken_end = voice.speech_end_ms(report)
+            if spoken_end < 1500:
+                spoken_end = voice.duration_ms(narration_wav)
+            target_total_ms = max(3000, spoken_end + 550)
+            aligned_shots = _align_shots_to_duration(
+                shots, target_total_ms, proj['store'], proj['shoot_date'], proj['pace'], int(proj['seed'] or 12345)
+            )
+            synced = [
+                {'id': r.get('segment_id'), 'text': r['text'], 'start_ms': r['spoken_start_ms'], 'end_ms': r['spoken_end_ms']}
+                for r in report
+                if r.get('text') and r['spoken_end_ms'] > r['spoken_start_ms']
+            ]
+            if synced:
+                cues = captions.build(synced)
+        except Exception:
+            narration_wav = None
+
+    aids = list(dict.fromkeys(str(s.get('asset_id') or '') for s in aligned_shots if s.get('asset_id')))
+    with closing(connect()) as db:
+        qmarks = ','.join('?' for _ in aids)
+        arows = (
+            {r['id']: r for r in db.execute(f'SELECT * FROM assets WHERE id IN ({qmarks})', tuple(aids)).fetchall()}
+            if aids else {}
+        )
+
+    paths: dict[str, Path] = {}
+    sizes: dict[str, tuple[int, int]] = {}
+    durations: dict[str, int] = {}
+    for s in aligned_shots:
+        aid = str(s.get('asset_id') or '')
+        if not aid or aid in paths:
+            continue
+        arow = arows.get(aid)
+        src = ORIGINALS / (arow['rel'] if arow else s['rel'])
+        if use_preview and arow:
+            try:
+                src = ensure_preview(arow)
+            except Exception:
+                pass
+        if not src.is_file():
+            raise FileNotFoundError(f"素材原片不存在：{s.get('filename') or aid}")
+        paths[aid] = src
+        info = media.probe(src)
+        sizes[aid] = (int(info['width']), int(info['height']))
+        durations[aid] = int(info['duration_ms'])
+
+    jy_shots = []
+    for s in aligned_shots:
+        aid = str(s.get('asset_id') or '')
+        if aid not in paths:
+            continue
+        s0 = max(0, int(s.get('start_ms') or 0))
+        s1 = max(s0 + 300, int(s.get('end_ms') or (s0 + int(s.get('duration_ms') or 1500))))
+        dur_ms = max(300, s1 - s0)
+        jy_shots.append(dict(
+            asset_id=aid,
+            source_start_ms=s0,
+            source_end_ms=s1,
+            source_duration_ms=durations.get(aid, int(s.get('source_duration_ms') or dur_ms)),
+            duration_ms=dur_ms,
+            frames=max(1, round(dur_ms * FPS / 1000.0)),
+            playback_rate=1.0,
+            volume=0.0,
+        ))
+    if not jy_shots:
+        raise ValueError('没有可打包的有效画面片段')
+
+    total_ms = sum(x['duration_ms'] for x in jy_shots)
+    jy_cues = [
+        dict(start_ms=int(c['start_ms']), end_ms=int(c['end_ms']), text=str(c['text']))
+        for c in cues
+        if c.get('text') and int(c.get('end_ms') or 0) > int(c.get('start_ms') or 0)
+    ]
+    plan = dict(
+        id=pid,
+        width=CANVAS_W,
+        height=CANVAS_H,
+        duration_ms=total_ms,
+        shots=jy_shots,
+        video_mute=True,
+        captions=jy_cues,
+        subtitle_style=proj.get('subtitle_style') or dict(DEFAULT_SUBTITLE_STYLE),
+    )
+
+    music_src = _resolve_bgm_path(proj.get('bgm_file') or '')
+
+    def _build(folder: Path, title: str):
+        media_dir = folder / 'media'
+        media_dir.mkdir(parents=True, exist_ok=True)
+        nar_local = None
+        if narration_wav and narration_wav.is_file():
+            nar_local = media_dir / 'narration.wav'
+            shutil.copy2(narration_wav, nar_local)
+        music_local = None
+        if music_src and music_src.is_file():
+            music_local = media_dir / f'bgm{music_src.suffix}'
+            shutil.copy2(music_src, music_local)
+        built = video_jianying.write_draft(plan, paths, sizes, folder, title, narration=nar_local, music=music_local)
+        try:
+            cov_src = COVERS.render_for_canvas(pid, CANVAS_W, CANVAS_H)
+            if cov_src and cov_src.is_file():
+                shutil.copy2(cov_src, folder / 'draft_cover.jpg')
+        except Exception:
+            pass
+        return built
+
+    draft_title = name or f"模特穿搭-{proj.get('store') or '门店'}-{proj.get('shoot_date') or ''}-{pid[:6]}"
+    try:
+        return video_jianying.package_draft(work_dir, draft_title, _build, use_preview=use_preview)
+    finally:
+        shutil.rmtree(voice_tmp, ignore_errors=True)
+
+
+def _mo_jianying_jobs():
+    from app.video.video_jianying import AsyncJianyingJobs
+    return AsyncJianyingJobs(
+        CACHE / 'jianying_packages',
+        export_jianying_package,
+        lambda pid, jid: f'{PREFIX}projects/{pid}/jianying-drafts/{jid}/download',
+        thread_name='mo-jianying',
+    )
+
+
+JIANYING_JOBS = _mo_jianying_jobs()
 
 
 def create_project(payload: dict) -> dict:
@@ -1381,7 +1620,7 @@ def _run_export(pid: str):
             '-c', 'copy', str(stitched),
         ])
 
-        # 5. Burn frame-exact subtitles + optional ghost-free slide-up first-frame cover
+        # 5. Burn frame-exact subtitles + optional instant-cut first-frame cover (zero slide/jump animation)
         synced = [
             {'id': r.get('segment_id'), 'text': r['text'], 'start_ms': r['spoken_start_ms'], 'end_ms': r['spoken_end_ms']}
             for r in report
@@ -1400,7 +1639,7 @@ def _run_export(pid: str):
 
         visual_mp4 = stitched
         if cues or cover_img:
-            _update_export(pid, 'running', 84, '烧录首帧拉幕封面与极简口播字幕…' if cover_img else '烧录极简口播字幕…')
+            _update_export(pid, 'running', 84, '烧录首帧封面与极简口播字幕…' if cover_img else '烧录极简口播字幕…')
             ass_path = work / 'captions.ass'
             if cues:
                 ass_text = captions.ass(cues, sub_style, CANVAS_W, CANVAS_H)
@@ -1409,10 +1648,8 @@ def _run_export(pid: str):
 
             styled = work / 'styled.mp4'
             if cover_img:
-                hold_s, slide_s = 0.45, 0.35
-                cframes = int(round((hold_s + slide_s) * FPS))
-                u = f"clip((t-{hold_s:.3f})/{slide_s:.3f},0,1)"
-                y_expr = f"-{CANVAS_H}*(({u})*({u})*(3-2*({u})))"
+                # Crisp 3-frame (0.10s) static first-frame cover for platform thumbnail, instant hard cut into video
+                cframes = max(1, int(round(0.10 * FPS)))
                 cov_chain = (
                     f"[1:v]scale={CANVAS_W}:{CANVAS_H}:force_original_aspect_ratio=increase,"
                     f"crop={CANVAS_W}:{CANVAS_H},setsar=1,format=yuv420p,"
@@ -1422,12 +1659,12 @@ def _run_export(pid: str):
                     fgraph = (
                         f"[0:v]{subtitle_filter('captions.ass')}[sub];"
                         f"{cov_chain}"
-                        f"[sub][cov]overlay=x=0:y='{y_expr}':eof_action=pass:shortest=0,format=yuv420p[vout]"
+                        f"[sub][cov]overlay=x=0:y=0:eof_action=pass:shortest=0,format=yuv420p[vout]"
                     )
                 else:
                     fgraph = (
                         f"{cov_chain}"
-                        f"[0:v][cov]overlay=x=0:y='{y_expr}':eof_action=pass:shortest=0,format=yuv420p[vout]"
+                        f"[0:v][cov]overlay=x=0:y=0:eof_action=pass:shortest=0,format=yuv420p[vout]"
                     )
                 media.run([
                     media.binary('ffmpeg'), '-nostdin', '-v', 'error', '-y',
@@ -1464,15 +1701,23 @@ def _run_export(pid: str):
     except Exception as exc:
         _update_export(pid, 'failed', 0, '导出失败', error=str(exc))
     finally:
+        with _active_exports_lock:
+            _active_exports.discard(pid)
         shutil.rmtree(work, ignore_errors=True)
 
 
 def start_export(pid: str) -> dict:
-    proj = get_project_dict(pid)
-    if proj['export_status'] == 'running':
-        return proj
-    _update_export(pid, 'running', 2, '已加入导出队列…', error='')
-    export_executor.submit(_run_export, pid)
+    with _active_exports_lock:
+        if pid in _active_exports:
+            return get_project_dict(pid)
+        _active_exports.add(pid)
+    try:
+        _update_export(pid, 'running', 2, '已加入导出队列…', error='')
+        export_executor.submit(_run_export, pid)
+    except Exception:
+        with _active_exports_lock:
+            _active_exports.discard(pid)
+        raise
     return get_project_dict(pid)
 
 
@@ -1639,6 +1884,22 @@ def handle(handler, method: str, llm=None) -> bool:
                         return True
                     serve_file(handler, COVERS.render(pid))
                     return True
+                if len(parts) == 3 and sub == 'jianying':
+                    CACHE.mkdir(parents=True, exist_ok=True)
+                    with tempfile.TemporaryDirectory(prefix='mo-jy-', dir=CACHE) as work:
+                        archive, _ = export_jianying_package(pid, Path(work))
+                        serve_file(handler, archive, download=True, filename=archive.name)
+                    return True
+                if len(parts) == 3 and sub == 'jianying-drafts':
+                    handler.send_data(JIANYING_JOBS.list(pid))
+                    return True
+                if len(parts) == 4 and sub == 'jianying-drafts':
+                    handler.send_data(JIANYING_JOBS.get(pid, parts[3]))
+                    return True
+                if len(parts) == 5 and sub == 'jianying-drafts' and parts[4] == 'download':
+                    archive = JIANYING_JOBS.download(pid, parts[3])
+                    serve_file(handler, archive, download=True, filename=archive.name)
+                    return True
             handler.send_data({'error': '未找到接口'}, 404)
             return True
 
@@ -1764,6 +2025,10 @@ def handle(handler, method: str, llm=None) -> bool:
                     return True
                 if sub == 'export':
                     handler.send_data(start_export(pid))
+                    return True
+                if sub == 'jianying-drafts':
+                    body = _read_json(handler)
+                    handler.send_data(JIANYING_JOBS.start(pid, body), 202)
                     return True
                 if sub == 'delete':
                     with closing(connect()) as db:

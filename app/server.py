@@ -987,7 +987,7 @@ class Handler(BaseHTTPRequestHandler):
                      '/strategies':'strategies.html',
                      '/write':'compose.html'}
             self.send_data(frontend_file(pages[path]).read_bytes(), mime='text/html; charset=utf-8')
-        elif path in ('/content-search.js','/ui.css','/ui-common.js','/accounts.js','/videos.js','/operations.js','/analyses.js',
+        elif path in ('/content-search.js','/ui.css','/ui-common.js','/jianying-bridge.js','/accounts.js','/videos.js','/operations.js','/analyses.js',
                       '/analysis-relations.js','/analysis-content.js','/analysis-field-manager.js','/analysis-tasks-ui.js',
                       '/creation-knowledge.js','/creation-knowledge.css','/analysis-ui.css','/analysis-fields-ui.css','/analysis-settings-ui.css','/analysis-tasks-ui.css',
                       '/strategies.js','/compose.js','/compose.css','/analysis-templates.js','/common-strategies.js','/common-compose.js','/audience-analysis-ui.js','/audience-compose.js'):

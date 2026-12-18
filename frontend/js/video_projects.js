@@ -6,7 +6,7 @@ if(query.has('id')&&window.VideoShotWorkbench){window.VideoShotWorkbench.open(qu
 const orientationLabel=a=>({portrait:"竖屏",landscape:"横屏",square:"方形"})[a.metadata.orientation]||"视频";
 const sec=ms=>(ms/1000).toFixed(3).replace(/0+$/,'').replace(/\.$/,'')+'s';
 let page=1, project=null, segmentId=null, slotId=null, busy=false, requestId=0;
-UI.setNav('/video-projects','视频创作');
+UI.setNav('/video-projects','剧情模式');
 const listHelp=document.querySelector('#vp-list .desktop-page-help');if(listHelp)listHelp.textContent='从文案到成片';
 const button=(label,fn,cls='')=>{const b=E('button',label,cls);b.type='button';b.onclick=fn;return b;};
 const status=(text,err=false)=>{$('vp-status').textContent=text;$('vp-status').className=err?'vp-error':'vp-status-good';};
@@ -205,7 +205,7 @@ async function loadCandidates(){
  }catch(e){if(id!==candidateSerial)return;$('vp-candidate-count').textContent='加载失败';$('vp-candidates').replaceChildren(E('div',e.message,'vp-grid-empty'),button('重试',loadCandidates));}
 }
 function drawCandidates(){if(!candidateData||candidateSlot!==slotId)return;const root=$('vp-candidates'),t=selectedSlot(),matched=candidateData.provider==='matched';root.replaceChildren();
- if(!candidateData.items.length){const message=matched?'没有匹配到可用素材。':candidateData.library_total===0?'生产素材库还没有视频。请先导入素材。':mode==='recommended'?'没有符合时长的素材。可取消时长筛选。':'没有符合条件的素材。';root.append(E('div',message,'vp-grid-empty'));return;}
+ if(!candidateData.items.length){const message=matched?'没有匹配到可用素材。':candidateData.library_total===0?'剧情素材库还没有视频。请先导入素材。':mode==='recommended'?'没有符合时长的素材。可取消时长筛选。':'没有符合条件的素材。';root.append(E('div',message,'vp-grid-empty'));return;}
  for(const a of candidateData.items){const saved=t.selection?.asset_id===a.id,viewed=draft?.asset.id===a.id;const b=button('',()=>browse(a),'vp-candidate'+(viewed?' active':'')+(saved?' confirmed':''));b.setAttribute('aria-pressed',String(viewed));b.disabled=a.status!=='ready';b.title=a.name;const frame=E('div',null,'vp-candidate-frame');frame.append(cover(a),E('span',sec(a.metadata.duration_ms||0),'vp-card-duration'),E('span',orientationLabel(a),'vp-card-orientation'));if(saved)frame.append(E('span','当前使用','vp-card-current'));const info=E('div',null,'vp-candidate-info');info.append(E('strong',a.name,'vp-ellipsis'));const match=a._match, label=a.category||a.tags.slice(0,2).join(' · ');if(match)info.append(E('span',`${sec(match.source_start_ms)} – ${sec(match.source_end_ms)}`,'subtle vp-ellipsis'));else if(label)info.append(E('span',label,'subtle vp-ellipsis'));if(a.status!=='ready')info.append(E('span','素材缺失','vp-shot-state bad'));else if(!a.eligible)info.append(E('span','时长不足，可预览','vp-shot-state bad'));else if(a.used_in_project)info.append(E('span','本项目已使用','subtle'));b.append(frame,info);root.append(b);}
 }
 function planItems(){return visualJob?.status==='done'?(visualJob.result?.items||[]):[];}
@@ -276,7 +276,7 @@ function renderPreview(s,t){
  if(!draft){root.append(E('div','选择片段','vp-video-empty'));return;}
  const d=draft,a=d.asset,total=Number(a.metadata.duration_ms)||0,target=t.duration_ms,maxStart=Math.max(0,total-target);d.eligible=a.status==='ready'&&total>=target;d.playable=false;d.start=Math.max(0,Math.min(d.start,maxStart));
  const title=E('div',null,'vp-preview-title');title.append(E('strong',a.name,'vp-ellipsis'),E('span',`${orientationLabel(a)} · ${sec(total)}`,'subtle'));root.append(title);
- if(a.status!=='ready'){root.append(E('div','原始素材或预览文件缺失，请在生产素材库重新关联，或选择其他素材。','vp-grid-empty'));return;}
+ if(a.status!=='ready'){root.append(E('div','原始素材或预览文件缺失，请在剧情素材库重新关联，或选择其他素材。','vp-grid-empty'));return;}
  const video=E('video',null,'vp-player');player=video;video.controls=true;video.muted=true;video.defaultMuted=true;video.playsInline=true;video.preload='metadata';video.src=media(a.metadata.preview||a.path);if(a.metadata.cover)video.poster=media(a.metadata.cover);root.append(video);
  const state=E('p','正在读取视频…','subtle vp-play-state');state.setAttribute('role','status');root.append(state);
  const actions=E('div',null,'vp-compact-tools');const raw=button('播放原素材',()=>{stopClip();video.currentTime=0;video.play().catch(e=>state.textContent='播放失败：'+e.message);});const part=button('预览截取片段',()=>{if(!d.playable||!d.eligible)return;stopClip();video.pause();video.currentTime=d.start/1000;const end=(d.start+target)/1000,epoch=clipEpoch;const tick=()=>{if(player!==video||epoch!==clipEpoch||video.paused)return;if(video.currentTime>=end||video.ended){video.pause();if(video.currentTime>end)video.currentTime=Math.min(end,video.duration);stopClip();return;}clipFrame=requestAnimationFrame(tick);};video.play().then(()=>{if(player===video&&epoch===clipEpoch&&!video.paused)clipFrame=requestAnimationFrame(tick);}).catch(e=>state.textContent='播放失败：'+e.message);});raw.disabled=part.disabled=true;actions.append(raw,part);root.append(actions);
